@@ -4,7 +4,7 @@ from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from event_ticketing_api.database import engine
+from event_ticketing_api.db.session import engine
 
 app = FastAPI(title="Event Ticket Booking API", version="0.1.0")
 

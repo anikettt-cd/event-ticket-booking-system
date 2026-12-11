@@ -1,6 +1,9 @@
-"""Safe defaults for importing the application in tests without a local .env."""
+"""Route application imports to the dedicated test database."""
 
 import os
 
-os.environ.setdefault("DATABASE_URL", "postgresql+psycopg:///event_ticketing_test")
-os.environ.setdefault("JWT_SECRET_KEY", "test-only-secret")
+from event_ticketing_api.core.config import get_settings
+
+settings = get_settings()
+os.environ["DATABASE_URL"] = settings.test_database_url.get_secret_value()
+get_settings.cache_clear()

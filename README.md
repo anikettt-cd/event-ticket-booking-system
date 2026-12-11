@@ -38,7 +38,7 @@ cd backend
 cp .env.example .env
 # Edit DATABASE_URL in .env for your local PostgreSQL role and password.
 uv sync
-uv run uvicorn event_ticketing_api.main:app --reload
+PYTHONPATH=src uv run uvicorn event_ticketing_api.main:app --reload
 ```
 
 The API returns `{"status":"ok","database":"connected"}` at `http://127.0.0.1:8000/api/health` when PostgreSQL is reachable, and returns `503` otherwise. Interactive docs are at `http://127.0.0.1:8000/docs`.

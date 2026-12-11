@@ -2,20 +2,26 @@
 
 from collections.abc import Generator
 
+from pydantic import SecretStr
 from sqlalchemy import create_engine
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-from event_ticketing_api.config import get_settings
+from event_ticketing_api.core.config import get_settings
 
-engine = create_engine(
-    get_settings().database_url.get_secret_value(),
-    pool_pre_ping=True,
-)
+
+def create_database_engine(database_url: SecretStr) -> Engine:
+    """Create a PostgreSQL engine without exposing the URL in application logs."""
+    return create_engine(database_url.get_secret_value(), pool_pre_ping=True)
+
+
+settings = get_settings()
+engine = create_database_engine(settings.database_url)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 
 class Base(DeclarativeBase):
-    """Base class for database models."""
+    """Base class for SQLAlchemy models."""
 
 
 def get_db() -> Generator[Session, None, None]:
