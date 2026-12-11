@@ -1,0 +1,92 @@
+"""Event browsing and administration operations."""
+
+from datetime import UTC, datetime
+from decimal import Decimal
+from uuid import UUID
+
+from sqlalchemy import Select, select
+from sqlalchemy.orm import Session
+
+from event_ticketing_api.models.event import Event
+from event_ticketing_api.schemas.events import EventCreate, EventUpdate
+
+
+def create_event(db: Session, request: EventCreate) -> Event:
+    """Create an event with all seats initially available."""
+    event = Event(
+        **request.model_dump(),
+        available_seats=request.capacity,
+    )
+    db.add(event)
+    db.commit()
+    db.refresh(event)
+    return event
+
+
+def list_upcoming_events(db: Session) -> list[Event]:
+    """Return future events in start-time order."""
+    statement = (
+        select(Event)
+        .where(Event.starts_at > datetime.now(UTC))
+        .order_by(Event.starts_at.asc(), Event.id.asc())
+    )
+    return list(db.scalars(statement).all())
+
+
+def search_upcoming_events(
+    db: Session,
+    *,
+    name: str | None,
+    venue: str | None,
+    category: str | None,
+    start_after: datetime | None,
+    start_before: datetime | None,
+    min_price: Decimal | None,
+    max_price: Decimal | None,
+) -> list[Event]:
+    """Apply all supplied search filters to upcoming events."""
+    statement: Select[tuple[Event]] = select(Event).where(
+        Event.starts_at > datetime.now(UTC)
+    )
+    if name:
+        statement = statement.where(Event.name.ilike(f"%{name.strip()}%"))
+    if venue:
+        statement = statement.where(Event.venue.ilike(f"%{venue.strip()}%"))
+    if category:
+        statement = statement.where(Event.category.ilike(category.strip()))
+    if start_after:
+        statement = statement.where(Event.starts_at >= start_after)
+    if start_before:
+        statement = statement.where(Event.starts_at <= start_before)
+    if min_price is not None:
+        statement = statement.where(Event.ticket_price >= min_price)
+    if max_price is not None:
+        statement = statement.where(Event.ticket_price <= max_price)
+    statement = statement.order_by(Event.starts_at.asc(), Event.id.asc())
+    return list(db.scalars(statement).all())
+
+
+def update_event(
+    db: Session,
+    event_id: UUID,
+    request: EventUpdate,
+) -> Event | None:
+    """Update descriptive fields while preserving seat inventory."""
+    event = db.get(Event, event_id)
+    if event is None:
+        return None
+    for field, value in request.model_dump().items():
+        setattr(event, field, value)
+    db.commit()
+    db.refresh(event)
+    return event
+
+
+def delete_event(db: Session, event_id: UUID) -> bool:
+    """Delete an event, returning whether it existed."""
+    event = db.get(Event, event_id)
+    if event is None:
+        return False
+    db.delete(event)
+    db.commit()
+    return True

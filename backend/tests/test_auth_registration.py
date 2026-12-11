@@ -1,6 +1,5 @@
 """Acceptance tests for customer registration."""
 
-from collections.abc import Generator
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
@@ -9,37 +8,8 @@ import jwt
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session, sessionmaker
 
 from event_ticketing_api.core.config import get_settings
-from event_ticketing_api.db.session import engine, get_db
-from event_ticketing_api.main import app
-
-
-@pytest.fixture
-def client() -> Generator[TestClient, None, None]:
-    """Run API requests against PostgreSQL and roll back each test's data."""
-    connection = engine.connect()
-    transaction = connection.begin()
-    TestingSession = sessionmaker(
-        bind=connection,
-        autoflush=False,
-        autocommit=False,
-        join_transaction_mode="create_savepoint",
-    )
-
-    def override_get_db() -> Generator[Session, None, None]:
-        with TestingSession() as session:
-            yield session
-
-    app.dependency_overrides[get_db] = override_get_db
-    try:
-        with TestClient(app) as test_client:
-            yield test_client
-    finally:
-        app.dependency_overrides.clear()
-        transaction.rollback()
-        connection.close()
 
 
 def test_register_creates_customer_and_does_not_return_password(

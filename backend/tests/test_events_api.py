@@ -1,0 +1,268 @@
+"""PostgreSQL-backed tests for event browsing and administration."""
+
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session, sessionmaker
+
+from event_ticketing_api.models.user import User
+from event_ticketing_api.services.auth import create_access_token
+
+
+def make_event_payload(**overrides: object) -> dict[str, object]:
+    """Build a valid event request with an upcoming timezone-aware start."""
+    payload: dict[str, object] = {
+        "event_code": f"EVT-{uuid4().hex[:8].upper()}",
+        "name": "Live Music Night",
+        "venue": "City Hall",
+        "category": "concert",
+        "starts_at": (datetime.now(UTC) + timedelta(days=14)).isoformat(),
+        "ticket_price": "42.50",
+        "capacity": 120,
+    }
+    payload.update(overrides)
+    return payload
+
+
+def token_for_role(
+    test_session_factory: sessionmaker[Session],
+    role: str,
+) -> str:
+    """Create a user with the requested database role and issue its JWT."""
+    user_id = uuid4()
+    user = User(
+        id=user_id,
+        email=f"{role}-{uuid4().hex}@example.com",
+        password_hash="test-only-hash",
+        role=role,
+    )
+    with test_session_factory() as session:
+        session.add(user)
+        session.commit()
+    token, _ = create_access_token(user_id)
+    return token
+
+
+def auth_headers(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_admin_creates_event_and_inventory_starts_at_capacity(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    token = token_for_role(test_session_factory, "admin")
+
+    response = client.post(
+        "/api/events",
+        json=make_event_payload(capacity=120),
+        headers=auth_headers(token),
+    )
+
+    assert response.status_code == 201
+    assert response.json()["capacity"] == 120
+    assert response.json()["available_seats"] == 120
+
+
+def test_only_admins_can_create_events(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    customer_token = token_for_role(test_session_factory, "customer")
+
+    response = client.post(
+        "/api/events",
+        json=make_event_payload(),
+        headers=auth_headers(customer_token),
+    )
+
+    assert response.status_code == 403
+
+
+def test_event_creation_requires_authentication(client: TestClient) -> None:
+    response = client.post("/api/events", json=make_event_payload())
+
+    assert response.status_code == 401
+
+
+def test_public_event_list_returns_only_upcoming_events_in_start_order(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    token = token_for_role(test_session_factory, "admin")
+    now = datetime.now(UTC)
+    later = make_event_payload(
+        event_code="EVT-LATER",
+        name="Later Show",
+        starts_at=(now + timedelta(days=20)).isoformat(),
+    )
+    earlier = make_event_payload(
+        event_code="EVT-EARLIER",
+        name="Earlier Show",
+        starts_at=(now + timedelta(days=5)).isoformat(),
+    )
+    past = make_event_payload(
+        event_code="EVT-PAST",
+        name="Past Show",
+        starts_at=(now - timedelta(days=1)).isoformat(),
+    )
+    for payload in (later, past, earlier):
+        created = client.post(
+            "/api/events",
+            json=payload,
+            headers=auth_headers(token),
+        )
+        assert created.status_code == 201
+
+    response = client.get("/api/events")
+
+    assert response.status_code == 200
+    assert [event["event_code"] for event in response.json()] == [
+        "EVT-EARLIER",
+        "EVT-LATER",
+    ]
+
+
+def test_public_event_search_combines_text_category_date_and_price_filters(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    token = token_for_role(test_session_factory, "admin")
+    start = datetime.now(UTC) + timedelta(days=10)
+    matches = make_event_payload(
+        event_code="EVT-MATCH",
+        name="Jazz in the Park",
+        venue="Riverside Park",
+        category="concert",
+        starts_at=start.isoformat(),
+        ticket_price="35.00",
+    )
+    different_venue = make_event_payload(
+        event_code="EVT-OTHER",
+        name="Jazz in the Park",
+        venue="Town Theatre",
+        category="concert",
+        starts_at=start.isoformat(),
+        ticket_price="35.00",
+    )
+    for payload in (matches, different_venue):
+        created = client.post(
+            "/api/events",
+            json=payload,
+            headers=auth_headers(token),
+        )
+        assert created.status_code == 201
+
+    response = client.get(
+        "/api/events/search",
+        params={
+            "name": "jazz",
+            "venue": "riverside",
+            "category": "concert",
+            "start_after": (start - timedelta(days=1)).isoformat(),
+            "start_before": (start + timedelta(days=1)).isoformat(),
+            "min_price": "30",
+            "max_price": "40",
+        },
+    )
+
+    assert response.status_code == 200
+    assert [event["event_code"] for event in response.json()] == ["EVT-MATCH"]
+
+
+def test_duplicate_event_code_is_rejected_on_create_and_update(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    token = token_for_role(test_session_factory, "admin")
+    headers = auth_headers(token)
+    first = client.post(
+        "/api/events",
+        json=make_event_payload(event_code="EVT-DUPLICATE"),
+        headers=headers,
+    )
+    second = client.post(
+        "/api/events",
+        json=make_event_payload(event_code="EVT-DUPLICATE"),
+        headers=headers,
+    )
+    another = client.post(
+        "/api/events",
+        json=make_event_payload(event_code="EVT-ANOTHER"),
+        headers=headers,
+    )
+    assert first.status_code == 201
+    assert second.status_code == 409
+    assert another.status_code == 201
+    update_payload = make_event_payload(event_code="EVT-DUPLICATE")
+    update_payload.pop("capacity")
+
+    update = client.put(
+        f"/api/events/{another.json()['id']}",
+        json=update_payload,
+        headers=headers,
+    )
+
+    assert update.status_code == 409
+
+
+def test_event_update_preserves_inventory_and_requires_admin(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    admin_token = token_for_role(test_session_factory, "admin")
+    customer_token = token_for_role(test_session_factory, "customer")
+    created = client.post(
+        "/api/events",
+        json=make_event_payload(capacity=80),
+        headers=auth_headers(admin_token),
+    )
+    assert created.status_code == 201
+    update_payload = make_event_payload(
+        event_code=created.json()["event_code"],
+        name="Updated Event Name",
+    )
+    update_payload.pop("capacity")
+
+    forbidden = client.put(
+        f"/api/events/{created.json()['id']}",
+        json=update_payload,
+        headers=auth_headers(customer_token),
+    )
+    updated = client.put(
+        f"/api/events/{created.json()['id']}",
+        json=update_payload,
+        headers=auth_headers(admin_token),
+    )
+
+    assert forbidden.status_code == 403
+    assert updated.status_code == 200
+    assert updated.json()["name"] == "Updated Event Name"
+    assert updated.json()["capacity"] == 80
+    assert updated.json()["available_seats"] == 80
+
+
+def test_admin_deletes_event_and_unknown_event_returns_not_found(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    token = token_for_role(test_session_factory, "admin")
+    created = client.post(
+        "/api/events",
+        json=make_event_payload(),
+        headers=auth_headers(token),
+    )
+    assert created.status_code == 201
+
+    deleted = client.delete(
+        f"/api/events/{created.json()['id']}",
+        headers=auth_headers(token),
+    )
+    missing = client.delete(
+        f"/api/events/{created.json()['id']}",
+        headers=auth_headers(token),
+    )
+
+    assert deleted.status_code == 204
+    assert missing.status_code == 404
