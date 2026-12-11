@@ -1,7 +1,7 @@
 # AI conversation records
 
-The assessment requires complete, unedited AI conversation history. Add the original export for each AI session here, or a public share link when the tool cannot export a transcript. Do not replace an original conversation with a summary.
+- `codex-assessment-session.jsonl` contains the user prompts and visible assistant replies captured from this Codex thread.
+- `codex-assessment-session.md` presents the same message text in chronological order with speaker labels.
 
-
-i will also add the link of each session with ai .
+Add a record for each additional AI session used on the assessment.
 
