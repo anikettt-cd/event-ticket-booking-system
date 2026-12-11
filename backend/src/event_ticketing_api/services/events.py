@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, select, update
 from sqlalchemy.orm import Session
 
 from event_ticketing_api.models.event import Event
@@ -90,3 +90,27 @@ def delete_event(db: Session, event_id: UUID) -> bool:
     db.delete(event)
     db.commit()
     return True
+
+def add_event_seats(db: Session, event_id: UUID, seats: int) -> Event | None:
+    """Increase event capacity and available inventory atomically."""
+    result = db.execute(
+        update(Event)
+        .where(Event.id == event_id)
+        .values(
+            capacity=Event.capacity + seats,
+            available_seats=Event.available_seats + seats,
+        )
+        .returning(Event.id)
+        .execution_options(synchronize_session=False)
+    ).scalar_one_or_none()
+
+    if result is None:
+        return None
+
+    db.commit()
+
+    event = db.get(Event, event_id)
+    if event is None:
+        raise RuntimeError("Event disappeared after adding seats")
+
+    return event

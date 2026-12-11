@@ -1,5 +1,3 @@
-"""Event listing, search, and administration endpoints."""
-
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
@@ -8,11 +6,28 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from event_ticketing_api.api.dependencies.auth import require_admin
+from event_ticketing_api.api.dependencies.auth import get_current_user, require_admin
 from event_ticketing_api.db.session import get_db
+from event_ticketing_api.models.event import Event
 from event_ticketing_api.models.user import User
-from event_ticketing_api.schemas.events import EventCreate, EventResponse, EventUpdate
+from event_ticketing_api.schemas.bookings import (
+    BookingCreate,
+    BookingResponse,
+    EventBookingCreate,
+)
+from event_ticketing_api.schemas.events import (
+    AddSeatsRequest,
+    EventCreate,
+    EventResponse,
+    EventUpdate,
+)
+from event_ticketing_api.services.bookings import (
+    EventNotBookableError,
+    EventNotFoundError,
+    create_booking,
+)
 from event_ticketing_api.services.events import (
+    add_event_seats,
     create_event,
     delete_event,
     list_upcoming_events,
@@ -147,3 +162,53 @@ def delete_event_endpoint(
             detail="Event not found",
         )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{event_id}/add-seats", response_model=EventResponse)
+def add_seats(
+    event_id: UUID,
+    payload: AddSeatsRequest,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+) -> Event:
+    event = add_event_seats(db, event_id, payload.seats)
+
+    if event is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found",
+        )
+
+    return event
+
+@router.post(
+    "/{event_id}/book",
+    response_model=BookingResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def book_event(
+    event_id: UUID,
+    payload: EventBookingCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> BookingResponse:
+    """Book tickets for an upcoming event."""
+    request = BookingCreate(
+        event_id=event_id,
+        tickets=payload.tickets,
+    )
+
+    try:
+        booking = create_booking(db, current_user, request)
+    except EventNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found",
+        ) from exc
+    except EventNotBookableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Event has started or insufficient seats are available",
+        ) from exc
+
+    return BookingResponse.model_validate(booking)

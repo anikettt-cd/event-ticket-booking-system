@@ -67,3 +67,10 @@ class EventResponse(BaseModel):
     capacity: int
     available_seats: int
     created_at: datetime
+
+class AddSeatsRequest(BaseModel):
+    """Request to increase an event's seat capacity."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    seats: Annotated[int, Field(strict=True, ge=1)]

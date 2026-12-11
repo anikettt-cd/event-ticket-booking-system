@@ -266,3 +266,90 @@ def test_admin_deletes_event_and_unknown_event_returns_not_found(
 
     assert deleted.status_code == 204
     assert missing.status_code == 404
+
+
+def test_admin_can_add_seats_and_inventory_increases(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    token = token_for_role(test_session_factory, "admin")
+    headers = auth_headers(token)
+
+    created = client.post(
+        "/api/events",
+        json=make_event_payload(capacity=100),
+        headers=headers,
+    )
+    assert created.status_code == 201
+
+    event_id = created.json()["id"]
+
+    response = client.post(
+        f"/api/events/{event_id}/add-seats",
+        json={"seats": 50},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["capacity"] == 150
+    assert response.json()["available_seats"] == 150
+
+
+def test_only_admins_can_add_seats(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    admin_token = token_for_role(test_session_factory, "admin")
+    customer_token = token_for_role(test_session_factory, "customer")
+
+    created = client.post(
+        "/api/events",
+        json=make_event_payload(capacity=100),
+        headers=auth_headers(admin_token),
+    )
+    event_id = created.json()["id"]
+
+    response = client.post(
+        f"/api/events/{event_id}/add-seats",
+        json={"seats": 50},
+        headers=auth_headers(customer_token),
+    )
+
+    assert response.status_code == 403
+
+
+def test_adding_seats_to_unknown_event_returns_not_found(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    token = token_for_role(test_session_factory, "admin")
+
+    response = client.post(
+        f"/api/events/{uuid4()}/add-seats",
+        json={"seats": 50},
+        headers=auth_headers(token),
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Event not found"
+
+
+def test_adding_invalid_seat_quantities_is_rejected(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    token = token_for_role(test_session_factory, "admin")
+    created = client.post(
+        "/api/events",
+        json=make_event_payload(),
+        headers=auth_headers(token),
+    )
+    event_id = created.json()["id"]
+
+    for seats in (0, -1, 1.5, True):
+        response = client.post(
+            f"/api/events/{event_id}/add-seats",
+            json={"seats": seats},
+            headers=auth_headers(token),
+        )
+        assert response.status_code == 422

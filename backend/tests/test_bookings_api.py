@@ -4,8 +4,8 @@
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
-import pytest
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -67,8 +67,8 @@ def create_event(
 
 def test_booking_requires_authentication(client: TestClient) -> None:
     response = client.post(
-        "/api/bookings",
-        json={"event_id": str(uuid4()), "tickets": 1},
+        f"/api/events/{uuid4()}/book",
+        json={"tickets": 1},
     )
 
     assert response.status_code == 401
@@ -82,8 +82,8 @@ def test_customer_can_book_tickets_and_inventory_decreases(
     customer_token = token_for_role(test_session_factory, "customer")
 
     response = client.post(
-        "/api/bookings",
-        json={"event_id": event["id"], "tickets": 2},
+        f"/api/events/{event['id']}/book",
+        json={"tickets": 2},
         headers=auth_headers(customer_token),
     )
 
@@ -111,8 +111,8 @@ def test_booking_rejects_quantity_above_available_inventory(
     customer_token = token_for_role(test_session_factory, "customer")
 
     response = client.post(
-        "/api/bookings",
-        json={"event_id": event["id"], "tickets": 2},
+        f"/api/events/{event['id']}/book",
+        json={"tickets": 2},
         headers=auth_headers(customer_token),
     )
 
@@ -134,8 +134,8 @@ def test_booking_rejects_invalid_ticket_quantity(
     customer_token = token_for_role(test_session_factory, "customer")
 
     response = client.post(
-        "/api/bookings",
-        json={"event_id": str(uuid4()), "tickets": tickets},
+        f"/api/events/{uuid4()}/book",
+        json={"tickets": tickets},
         headers=auth_headers(customer_token),
     )
 
@@ -152,13 +152,13 @@ def test_customer_can_view_only_their_own_bookings(
     second_customer = token_for_role(test_session_factory, "customer")
 
     first_booking = client.post(
-        "/api/bookings",
-        json={"event_id": event["id"], "tickets": 2},
+        f"/api/events/{event['id']}/book",
+        json={"tickets": 2},
         headers=auth_headers(first_customer),
     )
     second_booking = client.post(
-        "/api/bookings",
-        json={"event_id": event["id"], "tickets": 1},
+        f"/api/events/{event['id']}/book",
+        json={"tickets": 1},
         headers=auth_headers(second_customer),
     )
 
@@ -187,22 +187,22 @@ def test_customer_can_cancel_booking_and_inventory_is_restored(
     customer_token = token_for_role(test_session_factory, "customer")
 
     booking_response = client.post(
-        "/api/bookings",
-        json={"event_id": event["id"], "tickets": 2},
+        f"/api/events/{event['id']}/book",
+        json={"tickets": 2},
         headers=auth_headers(customer_token),
     )
 
     assert booking_response.status_code == 201
     booking = booking_response.json()
 
-    response = client.delete(
-        f"/api/bookings/{booking['id']}",
+    response = client.post(
+        f"/api/bookings/{booking['id']}/cancel",
         headers=auth_headers(customer_token),
     )
 
     assert response.status_code == 200
-    cancelled_booking = response.json()
 
+    cancelled_booking = response.json()
     assert cancelled_booking["id"] == booking["id"]
     assert cancelled_booking["status"] == "cancelled"
     assert cancelled_booking["cancelled_at"] is not None
@@ -212,3 +212,136 @@ def test_customer_can_cancel_booking_and_inventory_is_restored(
 
         assert updated_event is not None
         assert updated_event.available_seats == 5
+
+
+def test_customer_cannot_cancel_another_customers_booking(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    event = create_event(client, test_session_factory, capacity=5)
+
+    booking_owner = token_for_role(test_session_factory, "customer")
+    another_customer = token_for_role(test_session_factory, "customer")
+
+    booking_response = client.post(
+        f"/api/events/{event['id']}/book",
+        json={"tickets": 2},
+        headers=auth_headers(booking_owner),
+    )
+
+    assert booking_response.status_code == 201
+    booking = booking_response.json()
+
+    response = client.post(
+        f"/api/bookings/{booking['id']}/cancel",
+        headers=auth_headers(another_customer),
+    )
+
+    assert response.status_code == 404
+
+    with test_session_factory() as session:
+        updated_event = session.get(Event, event["id"])
+
+        assert updated_event is not None
+        assert updated_event.available_seats == 3
+
+
+def test_customer_cannot_cancel_the_same_booking_twice(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    event = create_event(client, test_session_factory, capacity=5)
+    customer_token = token_for_role(test_session_factory, "customer")
+
+    booking_response = client.post(
+        f"/api/events/{event['id']}/book",
+        json={"tickets": 2},
+        headers=auth_headers(customer_token),
+    )
+
+    assert booking_response.status_code == 201
+    booking = booking_response.json()
+
+    first_response = client.post(
+        f"/api/bookings/{booking['id']}/cancel",
+        headers=auth_headers(customer_token),
+    )
+    assert first_response.status_code == 200
+
+    second_response = client.post(
+        f"/api/bookings/{booking['id']}/cancel",
+        headers=auth_headers(customer_token),
+    )
+    assert second_response.status_code == 409
+
+    with test_session_factory() as session:
+        updated_event = session.get(Event, event["id"])
+
+        assert updated_event is not None
+        assert updated_event.available_seats == 5
+
+
+def test_customer_cannot_book_an_event_that_has_started(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    event = create_event(client, test_session_factory, capacity=5)
+    customer_token = token_for_role(test_session_factory, "customer")
+
+    with test_session_factory() as session:
+        past_event = session.get(Event, event["id"])
+        assert past_event is not None
+
+        past_event.starts_at = datetime.now(UTC) - timedelta(minutes=1)
+        session.commit()
+
+    response = client.post(
+        f"/api/events/{event['id']}/book",
+        json={"tickets": 1},
+        headers=auth_headers(customer_token),
+    )
+
+    assert response.status_code == 409
+
+    with test_session_factory() as session:
+        updated_event = session.get(Event, event["id"])
+
+        assert updated_event is not None
+        assert updated_event.available_seats == 5
+
+
+def test_customer_cannot_cancel_booking_after_event_has_started(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    event = create_event(client, test_session_factory, capacity=5)
+    customer_token = token_for_role(test_session_factory, "customer")
+
+    booking_response = client.post(
+        f"/api/events/{event['id']}/book",
+        json={"tickets": 2},
+        headers=auth_headers(customer_token),
+    )
+
+    assert booking_response.status_code == 201
+    booking = booking_response.json()
+
+    with test_session_factory() as session:
+        started_event = session.get(Event, event["id"])
+        assert started_event is not None
+
+        started_event.starts_at = datetime.now(UTC) - timedelta(minutes=1)
+        session.commit()
+
+    response = client.post(
+        f"/api/bookings/{booking['id']}/cancel",
+        headers=auth_headers(customer_token),
+    )
+
+    assert response.status_code == 409
+
+    with test_session_factory() as session:
+        updated_event = session.get(Event, event["id"])
+
+        assert updated_event is not None
+        assert updated_event.available_seats == 3
