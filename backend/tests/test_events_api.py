@@ -1,3 +1,4 @@
+
 """PostgreSQL-backed tests for event browsing and administration."""
 
 from datetime import UTC, datetime, timedelta
@@ -86,11 +87,24 @@ def test_event_creation_requires_authentication(client: TestClient) -> None:
     assert response.status_code == 401
 
 
-def test_public_event_list_returns_only_upcoming_events_in_start_order(
+def test_event_list_requires_authentication(client: TestClient) -> None:
+    response = client.get("/api/events")
+
+    assert response.status_code == 401
+
+
+def test_event_search_requires_authentication(client: TestClient) -> None:
+    response = client.get("/api/events/search")
+
+    assert response.status_code == 401
+
+
+def test_authenticated_event_list_returns_only_upcoming_events_in_start_order(
     client: TestClient,
     test_session_factory: sessionmaker[Session],
 ) -> None:
-    token = token_for_role(test_session_factory, "admin")
+    admin_token = token_for_role(test_session_factory, "admin")
+    customer_token = token_for_role(test_session_factory, "customer")
     now = datetime.now(UTC)
     later = make_event_payload(
         event_code="EVT-LATER",
@@ -111,11 +125,14 @@ def test_public_event_list_returns_only_upcoming_events_in_start_order(
         created = client.post(
             "/api/events",
             json=payload,
-            headers=auth_headers(token),
+            headers=auth_headers(admin_token),
         )
         assert created.status_code == 201
 
-    response = client.get("/api/events")
+    response = client.get(
+        "/api/events",
+        headers=auth_headers(customer_token),
+    )
 
     assert response.status_code == 200
     assert [event["event_code"] for event in response.json()] == [
@@ -124,11 +141,12 @@ def test_public_event_list_returns_only_upcoming_events_in_start_order(
     ]
 
 
-def test_public_event_search_combines_text_category_date_and_price_filters(
+def test_authenticated_event_search_combines_text_category_date_and_price_filters(
     client: TestClient,
     test_session_factory: sessionmaker[Session],
 ) -> None:
-    token = token_for_role(test_session_factory, "admin")
+    admin_token = token_for_role(test_session_factory, "admin")
+    customer_token = token_for_role(test_session_factory, "customer")
     start = datetime.now(UTC) + timedelta(days=10)
     matches = make_event_payload(
         event_code="EVT-MATCH",
@@ -150,7 +168,7 @@ def test_public_event_search_combines_text_category_date_and_price_filters(
         created = client.post(
             "/api/events",
             json=payload,
-            headers=auth_headers(token),
+            headers=auth_headers(admin_token),
         )
         assert created.status_code == 201
 
@@ -165,6 +183,7 @@ def test_public_event_search_combines_text_category_date_and_price_filters(
             "min_price": "30",
             "max_price": "40",
         },
+        headers=auth_headers(customer_token),
     )
 
     assert response.status_code == 200

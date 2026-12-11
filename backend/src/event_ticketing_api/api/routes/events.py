@@ -52,7 +52,6 @@ def _require_timezone(value: datetime | None, parameter: str) -> None:
             detail=f"{parameter} must include a timezone",
         )
 
-
 @router.post(
     "",
     response_model=EventResponse,
@@ -80,8 +79,9 @@ def create_event_endpoint(
 @router.get("", response_model=list[EventResponse])
 def get_events(
     db: Session = Depends(get_db),  # noqa: B008
+    _current_user: User = Depends(get_current_user),  # noqa: B008
 ) -> list[EventResponse]:
-    """List upcoming events publicly."""
+    """List upcoming events for authenticated users."""
     return [EventResponse.model_validate(event) for event in list_upcoming_events(db)]
 
 
@@ -95,8 +95,9 @@ def search_events(
     min_price: Decimal | None = Query(default=None, ge=0),  # noqa: B008
     max_price: Decimal | None = Query(default=None, ge=0),  # noqa: B008
     db: Session = Depends(get_db),  # noqa: B008
+    _current_user: User = Depends(get_current_user),  # noqa: B008
 ) -> list[EventResponse]:
-    """Search upcoming events publicly with any combination of filters."""
+    """Search upcoming events for authenticated users with supplied filters."""
     _require_timezone(start_after, "start_after")
     _require_timezone(start_before, "start_before")
     if start_after and start_before and start_after > start_before:
@@ -180,6 +181,7 @@ def add_seats(
         )
 
     return event
+
 
 @router.post(
     "/{event_id}/book",
