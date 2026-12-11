@@ -1,9 +1,13 @@
 """Acceptance tests for customer registration."""
 
 from collections.abc import Generator
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from uuid import uuid4
 
 import jwt
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -166,3 +170,79 @@ def test_login_rejects_malformed_credentials(
     response = client.post("/api/auth/login", json=payload)
 
     assert response.status_code == 422
+
+
+def test_auth_me_requires_a_bearer_token(client: TestClient) -> None:
+    response = client.get("/api/auth/me")
+
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_auth_me_returns_the_safe_profile_for_a_valid_token(
+    client: TestClient,
+) -> None:
+    registration = client.post(
+        "/api/auth/register",
+        json={"email": "alice@example.com", "password": "correct-horse-1"},
+    )
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "alice@example.com", "password": "correct-horse-1"},
+    )
+
+    response = client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {login.json()['access_token']}"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": registration.json()["id"],
+        "email": "alice@example.com",
+        "role": "customer",
+    }
+    assert "password_hash" not in response.json()
+
+
+@pytest.mark.parametrize("token", ["not-a-jwt", ""])
+def test_auth_me_rejects_invalid_bearer_tokens(
+    client: TestClient,
+    token: str,
+) -> None:
+    response = client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 401
+
+
+def test_auth_me_rejects_an_expired_token(client: TestClient) -> None:
+    settings = get_settings()
+    now = datetime.now(UTC)
+    token = jwt.encode(
+        {"sub": str(uuid4()), "iat": now - timedelta(minutes=2), "exp": now - timedelta(minutes=1)},
+        settings.jwt_secret_key.get_secret_value(),
+        algorithm=settings.jwt_algorithm,
+    )
+
+    response = client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 401
+
+
+def test_admin_guard_rejects_customers_and_accepts_admins() -> None:
+    from event_ticketing_api.api.dependencies.auth import require_admin
+
+    customer = SimpleNamespace(role="customer")
+    admin = SimpleNamespace(role="admin")
+
+    with pytest.raises(HTTPException) as error:
+        require_admin(customer)
+
+    assert error.value.status_code == 403
+    assert require_admin(admin) is admin

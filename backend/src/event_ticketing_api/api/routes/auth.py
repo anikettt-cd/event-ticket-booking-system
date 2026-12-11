@@ -4,7 +4,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from event_ticketing_api.api.dependencies.auth import get_current_user
 from event_ticketing_api.db.session import get_db
+from event_ticketing_api.models.user import User
 from event_ticketing_api.schemas.auth import (
     LoginRequest,
     RegistrationRequest,
@@ -65,3 +67,11 @@ def login(
 
     token, expires_in = create_access_token(user.id)
     return TokenResponse(access_token=token, expires_in=expires_in)
+
+
+@router.get("/me", response_model=UserResponse)
+def read_current_user(
+    current_user: User = Depends(get_current_user),  # noqa: B008
+) -> UserResponse:
+    """Return the authenticated user's safe profile."""
+    return UserResponse.model_validate(current_user)
