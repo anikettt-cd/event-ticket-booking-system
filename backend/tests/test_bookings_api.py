@@ -74,6 +74,22 @@ def test_booking_requires_authentication(client: TestClient) -> None:
     assert response.status_code == 401
 
 
+def test_booking_unknown_event_returns_not_found(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    customer_token = token_for_role(test_session_factory, "customer")
+
+    response = client.post(
+        f"/api/events/{uuid4()}/book",
+        json={"tickets": 1},
+        headers=auth_headers(customer_token),
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Event not found"
+
+
 def test_customer_can_book_tickets_and_inventory_decreases(
     client: TestClient,
     test_session_factory: sessionmaker[Session],
@@ -95,6 +111,34 @@ def test_customer_can_book_tickets_and_inventory_decreases(
     assert Decimal(booking["ticket_price_at_booking"]) == Decimal("42.50")
     assert Decimal(booking["total_price"]) == Decimal("85.00")
     assert booking["status"] == "confirmed"
+
+    admin_token = token_for_role(test_session_factory, "admin")
+    price_update = client.put(
+        f"/api/events/{event['id']}",
+        json={
+            "event_code": event["event_code"],
+            "name": event["name"],
+            "venue": event["venue"],
+            "category": event["category"],
+            "starts_at": event["starts_at"],
+            "ticket_price": "60.00",
+        },
+        headers=auth_headers(admin_token),
+    )
+
+    assert price_update.status_code == 200
+
+    booking_history = client.get(
+        "/api/bookings/me",
+        headers=auth_headers(customer_token),
+    )
+
+    assert booking_history.status_code == 200
+    saved_booking = next(
+        item for item in booking_history.json() if item["id"] == booking["id"]
+    )
+    assert Decimal(saved_booking["ticket_price_at_booking"]) == Decimal("42.50")
+    assert Decimal(saved_booking["total_price"]) == Decimal("85.00")
 
     with test_session_factory() as session:
         updated_event = session.get(Event, event["id"])
@@ -207,6 +251,18 @@ def test_customer_can_cancel_booking_and_inventory_is_restored(
     assert cancelled_booking["status"] == "cancelled"
     assert cancelled_booking["cancelled_at"] is not None
 
+    history_response = client.get(
+        "/api/bookings/me",
+        headers=auth_headers(customer_token),
+    )
+
+    assert history_response.status_code == 200
+    history = history_response.json()
+    saved_booking = next(
+        item for item in history if item["id"] == booking["id"]
+    )
+    assert saved_booking["status"] == "cancelled"
+
     with test_session_factory() as session:
         updated_event = session.get(Event, event["id"])
 
@@ -244,6 +300,21 @@ def test_customer_cannot_cancel_another_customers_booking(
 
         assert updated_event is not None
         assert updated_event.available_seats == 3
+
+
+def test_customer_cannot_cancel_unknown_booking(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    customer_token = token_for_role(test_session_factory, "customer")
+
+    response = client.post(
+        f"/api/bookings/{uuid4()}/cancel",
+        headers=auth_headers(customer_token),
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Booking not found"
 
 
 def test_customer_cannot_cancel_the_same_booking_twice(

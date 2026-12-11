@@ -5,11 +5,11 @@ from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import Select, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from event_ticketing_api.models.event import Event
 from event_ticketing_api.schemas.events import EventCreate, EventUpdate
-
 
 def create_event(db: Session, request: EventCreate) -> Event:
     """Create an event with all seats initially available."""
@@ -83,12 +83,21 @@ def update_event(
 
 
 def delete_event(db: Session, event_id: UUID) -> bool:
-    """Delete an event, returning whether it existed."""
+    """Delete an event, returning whether it existed.
+
+    Raise IntegrityError when existing records prevent deletion.
+    """
     event = db.get(Event, event_id)
     if event is None:
         return False
-    db.delete(event)
-    db.commit()
+
+    try:
+        db.delete(event)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise
+
     return True
 
 def add_event_seats(db: Session, event_id: UUID, seats: int) -> Event | None:

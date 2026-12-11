@@ -1,3 +1,6 @@
+
+"""Event browsing and administration operations."""
+
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
@@ -51,6 +54,7 @@ def _require_timezone(value: datetime | None, parameter: str) -> None:
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"{parameter} must include a timezone",
         )
+
 
 @router.post(
     "",
@@ -157,11 +161,20 @@ def delete_event_endpoint(
     _admin: User = Depends(require_admin),  # noqa: B008
 ) -> Response:
     """Delete an event as an administrator."""
-    if not delete_event(db, event_id):
+    try:
+        deleted = delete_event(db, event_id)
+    except IntegrityError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Event cannot be deleted because bookings exist",
+        ) from None
+
+    if not deleted:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Event not found",
         )
+
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

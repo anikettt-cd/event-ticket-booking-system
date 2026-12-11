@@ -287,6 +287,49 @@ def test_admin_deletes_event_and_unknown_event_returns_not_found(
     assert missing.status_code == 404
 
 
+def test_admin_cannot_delete_event_with_existing_bookings(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    admin_token = token_for_role(test_session_factory, "admin")
+    customer_token = token_for_role(test_session_factory, "customer")
+
+    created = client.post(
+        "/api/events",
+        json=make_event_payload(),
+        headers=auth_headers(admin_token),
+    )
+    assert created.status_code == 201
+
+    event_id = created.json()["id"]
+
+    booking = client.post(
+        f"/api/events/{event_id}/book",
+        json={"tickets": 2},
+        headers=auth_headers(customer_token),
+    )
+    assert booking.status_code == 201
+
+    deleted = client.delete(
+        f"/api/events/{event_id}",
+        headers=auth_headers(admin_token),
+    )
+
+    assert deleted.status_code == 409
+
+    events = client.get(
+        "/api/events",
+        headers=auth_headers(customer_token),
+    )
+    bookings = client.get(
+        "/api/bookings/me",
+        headers=auth_headers(customer_token),
+    )
+
+    assert any(event["id"] == event_id for event in events.json())
+    assert any(item["id"] == booking.json()["id"] for item in bookings.json())
+
+
 def test_admin_can_add_seats_and_inventory_increases(
     client: TestClient,
     test_session_factory: sessionmaker[Session],
