@@ -25,6 +25,14 @@ def register(
         user = register_user(db, request)
     except IntegrityError as exc:
         db.rollback()
+        postgres_constraint = getattr(
+            getattr(exc.orig, "diag", None), "constraint_name", None
+        )
+        sqlite_email_conflict = "UNIQUE constraint failed: users.email" in str(
+            exc.orig
+        )
+        if postgres_constraint != "uq_users_email" and not sqlite_email_conflict:
+            raise
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Email is already registered",
