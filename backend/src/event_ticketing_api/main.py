@@ -6,11 +6,13 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from event_ticketing_api.api.routes.auth import router as auth_router
 from event_ticketing_api.api.routes.events import router as events_router
+from event_ticketing_api.api.routes.bookings import router as bookings_router
 from event_ticketing_api.db.session import engine
 
 app = FastAPI(title="Event Ticket Booking API", version="0.1.0")
 app.include_router(auth_router)
 app.include_router(events_router)
+app.include_router(bookings_router)
 
 
 @app.get("/api/health", tags=["health"])
