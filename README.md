@@ -23,21 +23,16 @@ Both applications use a `src/` directory for their source code.
 
 ### PostgreSQL
 
-Start your local PostgreSQL service, then create a development database using your local PostgreSQL role:
-
-```sh
-createdb event_ticketing
-```
-
-The example connection string uses a local Unix socket and your operating-system username, matching PostgreSQL's usual Homebrew setup. If your server uses a different role, password, host, or port, update `DATABASE_URL` in `backend/.env` to match it.
+Start your local PostgreSQL service and make sure the `ticket_booking_dev` and `ticket_booking_test` databases are available to the `ticket_booking_app` role. The database URLs are configured in `backend/.env`.
 
 ### Backend
 
 ```sh
 cd backend
 cp .env.example .env
-# Edit DATABASE_URL in .env for your local PostgreSQL role and password.
+# Replace the example passwords in both database URLs and set a local JWT secret.
 uv sync
+uv run alembic upgrade head
 PYTHONPATH=src uv run uvicorn event_ticketing_api.main:app --reload
 ```
 
@@ -55,7 +50,7 @@ Vite prints the local address when it starts.
 
 ## Development status
 
-The initial scaffold is in place. Authentication, event management, booking rules, database migrations, and the finished interface are next. Test results and screenshots will be added as those deliverables are completed.
+The event model and initial migration are in place. Authentication, event management endpoints, booking rules, and the finished interface are next. Test results and screenshots will be added as those deliverables are completed.
 
 ## My AI Usage
 

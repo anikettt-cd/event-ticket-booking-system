@@ -5,6 +5,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+from event_ticketing_api import models as _models  # noqa: F401
 from event_ticketing_api.core.config import get_settings
 from event_ticketing_api.db.session import Base
 
