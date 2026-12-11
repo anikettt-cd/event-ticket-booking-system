@@ -1,11 +1,24 @@
 """FastAPI application entry point."""
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
+from event_ticketing_api.database import engine
 
 app = FastAPI(title="Event Ticket Booking API", version="0.1.0")
 
 
 @app.get("/api/health", tags=["health"])
 def health_check() -> dict[str, str]:
-    """Report that the API process is responding."""
-    return {"status": "ok"}
+    """Check that the API can reach PostgreSQL."""
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Database connection is unavailable",
+        ) from exc
+
+    return {"status": "ok", "database": "connected"}

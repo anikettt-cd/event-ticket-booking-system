@@ -23,13 +23,13 @@ Both applications use a `src/` directory for their source code.
 
 ### PostgreSQL
 
-Start your local PostgreSQL service, then create a development database:
+Start your local PostgreSQL service, then create a development database using your local PostgreSQL role:
 
 ```sh
 createdb event_ticketing
 ```
 
-If your local PostgreSQL role does not match your operating-system username, create the database with your configured PostgreSQL role instead.
+The example connection string uses a local Unix socket and your operating-system username, matching PostgreSQL's usual Homebrew setup. If your server uses a different role, password, host, or port, update `DATABASE_URL` in `backend/.env` to match it.
 
 ### Backend
 
@@ -41,7 +41,7 @@ uv sync
 uv run uvicorn event_ticketing_api.main:app --reload
 ```
 
-The API scaffold responds at `http://127.0.0.1:8000/api/health`; interactive docs are at `http://127.0.0.1:8000/docs`.
+The API returns `{"status":"ok","database":"connected"}` at `http://127.0.0.1:8000/api/health` when PostgreSQL is reachable, and returns `503` otherwise. Interactive docs are at `http://127.0.0.1:8000/docs`.
 
 ### Frontend
 
