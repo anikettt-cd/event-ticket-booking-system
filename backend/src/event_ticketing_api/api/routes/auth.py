@@ -5,8 +5,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from event_ticketing_api.db.session import get_db
-from event_ticketing_api.schemas.auth import RegistrationRequest, UserResponse
-from event_ticketing_api.services.auth import register_user
+from event_ticketing_api.schemas.auth import (
+    LoginRequest,
+    RegistrationRequest,
+    TokenResponse,
+    UserResponse,
+)
+from event_ticketing_api.services.auth import (
+    authenticate_user,
+    create_access_token,
+    register_user,
+)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -38,3 +47,21 @@ def register(
             detail="Email is already registered",
         ) from exc
     return UserResponse.model_validate(user)
+
+
+@router.post("/login", response_model=TokenResponse)
+def login(
+    request: LoginRequest,
+    db: Session = Depends(get_db),  # noqa: B008
+) -> TokenResponse:
+    """Verify credentials and return a signed bearer token."""
+    user = authenticate_user(db, request)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect email or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    token, expires_in = create_access_token(user.id)
+    return TokenResponse(access_token=token, expires_in=expires_in)

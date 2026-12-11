@@ -2,26 +2,27 @@
 
 from collections.abc import Generator
 
+import jwt
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
 
-from event_ticketing_api.db.session import Base, get_db
+from event_ticketing_api.core.config import get_settings
+from event_ticketing_api.db.session import engine, get_db
 from event_ticketing_api.main import app
 
 
 @pytest.fixture
 def client() -> Generator[TestClient, None, None]:
-    """Use an isolated SQLite database for registration API behavior tests."""
-    engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
+    """Run API requests against PostgreSQL and roll back each test's data."""
+    connection = engine.connect()
+    transaction = connection.begin()
+    TestingSession = sessionmaker(
+        bind=connection,
+        autoflush=False,
+        autocommit=False,
+        join_transaction_mode="create_savepoint",
     )
-    TestingSession = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-    Base.metadata.create_all(engine)
 
     def override_get_db() -> Generator[Session, None, None]:
         with TestingSession() as session:
@@ -33,8 +34,8 @@ def client() -> Generator[TestClient, None, None]:
             yield test_client
     finally:
         app.dependency_overrides.clear()
-        Base.metadata.drop_all(engine)
-        engine.dispose()
+        transaction.rollback()
+        connection.close()
 
 
 def test_register_creates_customer_and_does_not_return_password(
@@ -94,3 +95,74 @@ def test_register_does_not_allow_the_client_to_assign_an_admin_role(
 
     assert response.status_code == 201
     assert response.json()["role"] == "customer"
+
+
+def test_login_returns_a_signed_bearer_token_for_a_registered_user(
+    client: TestClient,
+) -> None:
+    registration = client.post(
+        "/api/auth/register",
+        json={"email": "alice@example.com", "password": "correct-horse-1"},
+    )
+
+    response = client.post(
+        "/api/auth/login",
+        json={"email": "  ALICE@example.com ", "password": "correct-horse-1"},
+    )
+
+    assert registration.status_code == 201
+    assert response.status_code == 200
+    assert response.json()["token_type"] == "bearer"
+    assert response.json()["expires_in"] == 30 * 60
+    assert isinstance(response.json()["access_token"], str)
+
+    settings = get_settings()
+    claims = jwt.decode(
+        response.json()["access_token"],
+        settings.jwt_secret_key.get_secret_value(),
+        algorithms=[settings.jwt_algorithm],
+    )
+    assert claims["sub"] == registration.json()["id"]
+    assert claims["exp"] > claims["iat"]
+
+
+@pytest.mark.parametrize(
+    ("email", "password"),
+    [
+        ("alice@example.com", "wrong-password"),
+        ("unknown@example.com", "correct-horse-1"),
+    ],
+)
+def test_login_uses_the_same_error_for_unknown_email_and_wrong_password(
+    client: TestClient,
+    email: str,
+    password: str,
+) -> None:
+    client.post(
+        "/api/auth/register",
+        json={"email": "alice@example.com", "password": "correct-horse-1"},
+    )
+
+    response = client.post(
+        "/api/auth/login",
+        json={"email": email, "password": password},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Incorrect email or password"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"email": "bad-email", "password": "correct-horse-1"},
+        {"email": "alice@example.com", "password": ""},
+    ],
+)
+def test_login_rejects_malformed_credentials(
+    client: TestClient,
+    payload: dict[str, str],
+) -> None:
+    response = client.post("/api/auth/login", json=payload)
+
+    assert response.status_code == 422
