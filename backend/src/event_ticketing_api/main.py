@@ -1,5 +1,5 @@
 """FastAPI application entry point."""
-
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -28,3 +28,13 @@ def health_check() -> dict[str, str]:
         ) from exc
 
     return {"status": "ok", "database": "connected"}
+
+app = FastAPI(title="Event Ticket Booking API", version="0.1.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
