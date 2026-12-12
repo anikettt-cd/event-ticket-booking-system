@@ -4,10 +4,11 @@
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from event_ticketing_api.models.user import User
-from event_ticketing_api.services.auth import create_access_token
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
+
+from event_ticketing_api.models.user import User
+from event_ticketing_api.services.auth import create_access_token
 
 
 def make_event_payload(**overrides: object) -> dict[str, object]:
@@ -436,3 +437,20 @@ def test_customer_cannot_delete_event(
     )
 
     assert response.status_code == 403
+
+
+def test_admin_creates_event_with_image_url(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    token = token_for_role(test_session_factory, "admin")
+    image_url = "https://example.com/concert-poster.jpg"
+
+    response = client.post(
+        "/api/events",
+        json=make_event_payload(image_url=image_url),
+        headers=auth_headers(token),
+    )
+
+    assert response.status_code == 201
+    assert response.json()["image_url"] == image_url

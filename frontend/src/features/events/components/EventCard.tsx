@@ -1,28 +1,42 @@
-import { CalendarDays, MapPin } from 'lucide-react'
-import type { TicketEvent } from '../../../lib/api'
+import { CalendarDays, MapPin } from "lucide-react";
+import { useState } from "react";
+import type { TicketEvent } from "../../../lib/api";
+import { priceFormat } from "../../../lib/format";
+import fallbackImage from "../../../assets/concert.jpg";
+import BookingDialog from "./BookingDialog";
 
-const priceFormat = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-})
+const dateFormat = new Intl.DateTimeFormat("en-IN", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
 
-const dateFormat = new Intl.DateTimeFormat('en-IN', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-})
-
-function bookingLabel(event: TicketEvent) {
-  if (new Date(event.starts_at).getTime() <= Date.now()) return 'Started'
-  if (event.available_seats === 0) return 'Sold out'
-  return 'Book'
+function bookingLabel(event: TicketEvent, seatsLeft: number) {
+  if (new Date(event.starts_at).getTime() <= Date.now()) return "Started";
+  if (seatsLeft === 0) return "Sold out";
+  return "Book";
 }
 
 function EventCard({ event }: { event: TicketEvent }) {
-  const label = bookingLabel(event)
+  const [isBooking, setIsBooking] = useState(false);
+  const [booked, setBooked] = useState<{ from: TicketEvent; seats: number }>();
+  // A freshly loaded event replaces the locally updated seat count.
+  const seatsLeft = booked?.from === event ? booked.seats : event.available_seats;
+  const label = bookingLabel(event, seatsLeft);
+
+  function handleBooked(tickets: number) {
+    setBooked({ from: event, seats: seatsLeft - tickets });
+    setIsBooking(false);
+  }
 
   return (
     <article className="flex flex-col rounded-xl border border-slate-200 bg-white">
       <div className="flex-1 p-5">
+        <img
+          src={event.image_url || fallbackImage}
+          alt={event.name}
+          className="h-52 w-full rounded-t-xl object-cover"
+          loading="lazy"
+        />
         <p className="text-sm font-medium text-rose-600 capitalize">
           {event.category}
         </p>
@@ -35,6 +49,11 @@ function EventCard({ event }: { event: TicketEvent }) {
           <MapPin size={16} aria-hidden="true" />
           <span>{event.venue}</span>
         </p>
+        {booked && (
+          <p role="status" className="mt-3 text-sm font-medium text-green-700">
+            Booking confirmed
+          </p>
+        )}
       </div>
 
       <div className="flex items-center justify-between gap-3 border-t-2 border-dashed border-slate-200 p-5">
@@ -42,20 +61,28 @@ function EventCard({ event }: { event: TicketEvent }) {
           <p className="text-lg font-bold text-slate-900">
             {priceFormat.format(Number(event.ticket_price))}
           </p>
-          <p className="text-xs text-slate-500">
-            {`${event.available_seats} seats left`}
-          </p>
+          <p className="text-xs text-slate-500">{`${seatsLeft} seats left`}</p>
         </div>
         <button
           type="button"
-          disabled={label !== 'Book'}
+          disabled={label !== "Book"}
+          onClick={() => setIsBooking(true)}
           className="rounded-lg bg-rose-600 px-5 py-2 font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:bg-slate-300"
         >
           {label}
         </button>
       </div>
+
+      {isBooking && (
+        <BookingDialog
+          event={event}
+          seatsLeft={seatsLeft}
+          onClose={() => setIsBooking(false)}
+          onBooked={handleBooked}
+        />
+      )}
     </article>
-  )
+  );
 }
 
-export default EventCard
+export default EventCard;

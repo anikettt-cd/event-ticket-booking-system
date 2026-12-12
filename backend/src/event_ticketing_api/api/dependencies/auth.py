@@ -24,8 +24,8 @@ def _unauthorized_credentials() -> HTTPException:
 
 
 def get_current_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),  # noqa: B008
-    db: Session = Depends(get_db),  # noqa: B008
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
 ) -> User:
     """Validate a bearer token and load its current user from PostgreSQL."""
     if credentials is None or credentials.scheme.lower() != "bearer":
@@ -49,7 +49,7 @@ def get_current_user(
     return user
 
 
-def require_admin(current_user: User = Depends(get_current_user)) -> User:  # noqa: B008
+def require_admin(current_user: User = Depends(get_current_user)) -> User:
     """Allow only users whose current database role is admin."""
     if current_user.role != "admin":
         raise HTTPException(

@@ -63,8 +63,8 @@ def _require_timezone(value: datetime | None, parameter: str) -> None:
 )
 def create_event_endpoint(
     request: EventCreate,
-    db: Session = Depends(get_db),  # noqa: B008
-    _admin: User = Depends(require_admin),  # noqa: B008
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
 ) -> EventResponse:
     """Create an event; inventory starts at its full capacity."""
     try:
@@ -82,8 +82,8 @@ def create_event_endpoint(
 
 @router.get("", response_model=list[EventResponse])
 def get_events(
-    db: Session = Depends(get_db),  # noqa: B008
-    _current_user: User = Depends(get_current_user),  # noqa: B008
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
 ) -> list[EventResponse]:
     """List upcoming events for authenticated users."""
     return [EventResponse.model_validate(event) for event in list_upcoming_events(db)]
@@ -96,10 +96,10 @@ def search_events(
     category: str | None = Query(default=None, min_length=1),
     start_after: datetime | None = None,
     start_before: datetime | None = None,
-    min_price: Decimal | None = Query(default=None, ge=0),  # noqa: B008
-    max_price: Decimal | None = Query(default=None, ge=0),  # noqa: B008
-    db: Session = Depends(get_db),  # noqa: B008
-    _current_user: User = Depends(get_current_user),  # noqa: B008
+    min_price: Decimal | None = Query(default=None, ge=0),
+    max_price: Decimal | None = Query(default=None, ge=0),
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
 ) -> list[EventResponse]:
     """Search upcoming events for authenticated users with supplied filters."""
     _require_timezone(start_after, "start_after")
@@ -132,8 +132,8 @@ def search_events(
 def update_event_endpoint(
     event_id: UUID,
     request: EventUpdate,
-    db: Session = Depends(get_db),  # noqa: B008
-    _admin: User = Depends(require_admin),  # noqa: B008
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
 ) -> EventResponse:
     """Update event details without changing its seat inventory."""
     try:
@@ -157,8 +157,8 @@ def update_event_endpoint(
 @router.delete("/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_event_endpoint(
     event_id: UUID,
-    db: Session = Depends(get_db),  # noqa: B008
-    _admin: User = Depends(require_admin),  # noqa: B008
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
 ) -> Response:
     """Delete an event as an administrator."""
     try:

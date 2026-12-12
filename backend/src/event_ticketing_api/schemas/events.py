@@ -7,7 +7,6 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-
 EventCode = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)
 ]
@@ -33,6 +32,7 @@ class EventDetails(BaseModel):
     category: EventCategory
     starts_at: datetime
     ticket_price: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
+    image_url: str | None = Field(default=None, max_length=2048)
 
     @field_validator("starts_at")
     @classmethod
@@ -67,6 +67,7 @@ class EventResponse(BaseModel):
     capacity: int
     available_seats: int
     created_at: datetime
+    image_url: str | None
 
 class AddSeatsRequest(BaseModel):
     """Request to increase an event's seat capacity."""

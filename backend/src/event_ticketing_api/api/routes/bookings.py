@@ -22,8 +22,8 @@ router = APIRouter(prefix="/api/bookings", tags=["bookings"])
 
 @router.get("/me", response_model=list[BookingResponse])
 def get_my_bookings(
-    db: Session = Depends(get_db),  # noqa: B008
-    current_user: User = Depends(get_current_user),  # noqa: B008
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> list[BookingResponse]:
     """List bookings belonging to the authenticated customer."""
     bookings = get_customer_bookings(db, current_user)
@@ -40,8 +40,8 @@ def get_my_bookings(
 )
 def cancel_booking_endpoint(
     booking_id: UUID,
-    db: Session = Depends(get_db),  # noqa: B008
-    current_user: User = Depends(get_current_user),  # noqa: B008
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> BookingResponse:
     """Cancel a booking belonging to the authenticated customer."""
     try:

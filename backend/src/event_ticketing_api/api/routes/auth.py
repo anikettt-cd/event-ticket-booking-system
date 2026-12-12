@@ -29,7 +29,7 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 )
 def register(
     request: RegistrationRequest,
-    db: Session = Depends(get_db),  # noqa: B008
+    db: Session = Depends(get_db),
 ) -> UserResponse:
     """Register a customer without exposing password material."""
     try:
@@ -54,7 +54,7 @@ def register(
 @router.post("/login", response_model=TokenResponse)
 def login(
     request: LoginRequest,
-    db: Session = Depends(get_db),  # noqa: B008
+    db: Session = Depends(get_db),
 ) -> TokenResponse:
     """Verify credentials and return a signed bearer token."""
     user = authenticate_user(db, request)
@@ -71,7 +71,7 @@ def login(
 
 @router.get("/me", response_model=UserResponse)
 def read_current_user(
-    current_user: User = Depends(get_current_user),  # noqa: B008
+    current_user: User = Depends(get_current_user),
 ) -> UserResponse:
     """Return the authenticated user's safe profile."""
     return UserResponse.model_validate(current_user)

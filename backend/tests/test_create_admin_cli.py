@@ -1,8 +1,9 @@
 # backend/tests/test_create_admin_cli.py.
 import pytest
+from sqlalchemy import select
+
 from event_ticketing_api.models.user import User
 from event_ticketing_api.scripts.create_admin import main
-from sqlalchemy import select
 
 PASSWORD = "secure-admin-password"
 

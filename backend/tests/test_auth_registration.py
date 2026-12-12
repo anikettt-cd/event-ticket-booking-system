@@ -6,10 +6,11 @@ from uuid import uuid4
 
 import jwt
 import pytest
-from event_ticketing_api.core.config import get_settings
-from event_ticketing_api.services.auth import password_hash
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+
+from event_ticketing_api.core.config import get_settings
+from event_ticketing_api.services.auth import password_hash
 
 
 def test_register_creates_customer_and_does_not_return_password(
@@ -297,8 +298,9 @@ def test_initial_admin_rejects_invalid_credentials(
     email: str,
     password: str,
 ) -> None:
-    from event_ticketing_api.services.auth import create_initial_admin
     from pydantic import ValidationError
+
+    from event_ticketing_api.services.auth import create_initial_admin
 
     with test_session_factory() as db, pytest.raises(ValidationError):
         create_initial_admin(

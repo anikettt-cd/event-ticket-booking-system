@@ -6,11 +6,12 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session, sessionmaker
+
 from event_ticketing_api.models.event import Event
 from event_ticketing_api.models.user import User
 from event_ticketing_api.services.auth import create_access_token
-from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session, sessionmaker
 
 
 def auth_headers(token: str) -> dict[str, str]:

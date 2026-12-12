@@ -8,6 +8,9 @@ from threading import Event as ThreadEvent
 from time import sleep
 from uuid import uuid4
 
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session, sessionmaker
+
 from event_ticketing_api.models.booking import Booking
 from event_ticketing_api.models.event import Event
 from event_ticketing_api.models.user import User
@@ -18,8 +21,6 @@ from event_ticketing_api.services.bookings import (
     cancel_booking,
     create_booking,
 )
-from sqlalchemy import delete, func, select
-from sqlalchemy.orm import Session, sessionmaker
 
 
 def test_simultaneous_bookings_cannot_oversell_last_seat(

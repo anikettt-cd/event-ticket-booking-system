@@ -27,6 +27,7 @@ export interface TicketEvent {
   ticket_price: string
   capacity: number
   available_seats: number
+  image_url?: string | null
 }
 
 async function apiRequest<T>(
@@ -107,6 +108,16 @@ export function searchEvents(filters: EventFilters): Promise<TicketEvent[]> {
   return apiRequest<TicketEvent[]>(
     `/api/events/search?${query}`,
     {},
+    accessToken,
+  )
+}
+
+export function bookEvent(eventId: string, tickets: number): Promise<void> {
+  const accessToken = sessionStorage.getItem('access_token') ?? undefined
+
+  return apiRequest<void>(
+    `/api/events/${eventId}/book`,
+    { method: 'POST', body: JSON.stringify({ tickets }) },
     accessToken,
   )
 }

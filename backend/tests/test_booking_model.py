@@ -1,15 +1,10 @@
 """Tests for the Booking database model and its integrity constraints."""
 
-from datetime import UTC, datetime
-from decimal import Decimal
-from uuid import uuid4
 
-import pytest
-from sqlalchemy import CheckConstraint, ForeignKeyConstraint, UniqueConstraint
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import CheckConstraint, UniqueConstraint
 
 from event_ticketing_api.db.session import Base
-from event_ticketing_api.models import Booking, Event, User
+from event_ticketing_api.models import Booking
 
 
 def test_booking_model_has_required_fields():

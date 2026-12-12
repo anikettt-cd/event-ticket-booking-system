@@ -1,4 +1,9 @@
-import { getCurrentUser, loginUser, registerUser } from '../../src/lib/api'
+import {
+  getCurrentUser,
+  listEvents,
+  loginUser,
+  registerUser,
+} from '../../src/lib/api'
 
 describe("Authentication API", () => {
   afterEach(() => {
@@ -119,4 +124,35 @@ it('fetches the current user with a Bearer token', async () => {
   )
 
   expect(result).toEqual(mockUser)
+})
+
+
+it('fetches events including their image URLs', async () => {
+  const mockEvents = [
+    {
+      id: 'event-123',
+      event_code: 'EVT001',
+      name: 'Summer Music Festival',
+      venue: 'Mumbai Arena',
+      category: 'Music',
+      image_url: 'https://example.com/concert.jpg',
+      starts_at: '2027-01-15T18:00:00Z',
+      ticket_price: '999.00',
+      capacity: 500,
+      available_seats: 450,
+    },
+  ]
+
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(JSON.stringify(mockEvents), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  )
+
+  const result = await listEvents()
+
+  expect(result[0].image_url).toBe(
+    'https://example.com/concert.jpg',
+  )
 })

@@ -5,11 +5,12 @@ import os
 from collections.abc import Generator, Iterator
 
 import pytest
-from event_ticketing_api.core.config import get_settings
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
+
+from event_ticketing_api.core.config import get_settings
 
 settings = get_settings()
 os.environ["DATABASE_URL"] = settings.test_database_url.get_secret_value()
