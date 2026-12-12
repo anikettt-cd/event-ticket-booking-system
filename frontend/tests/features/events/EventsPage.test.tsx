@@ -3,14 +3,21 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import EventsPage from '../../../src/features/events/pages/EventsPage'
-import { listEvents, type TicketEvent } from '../../../src/lib/api'
+import {
+  listEvents,
+  searchEvents,
+  type TicketEvent,
+} from '../../../src/lib/api'
 
 const logout = vi.fn()
 
 vi.mock('../../../src/features/auth/context/AuthContext', () => ({
   useAuth: () => ({ logout }),
 }))
-vi.mock('../../../src/lib/api', () => ({ listEvents: vi.fn() }))
+vi.mock('../../../src/lib/api', () => ({
+  listEvents: vi.fn(),
+  searchEvents: vi.fn(),
+}))
 
 function buildEvent(overrides: Partial<TicketEvent> = {}): TicketEvent {
   return {
@@ -104,5 +111,61 @@ describe('EventsPage', () => {
     )
 
     expect(logout).toHaveBeenCalled()
+  })
+
+  it('searches with every filter the user fills in', async () => {
+    vi.mocked(listEvents).mockResolvedValue([])
+    vi.mocked(searchEvents).mockResolvedValue([buildEvent()])
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.type(screen.getByLabelText('Name'), 'rock')
+    await user.type(screen.getByLabelText('Venue'), 'arena')
+    await user.type(screen.getByLabelText('Category'), 'concert')
+    await user.type(screen.getByLabelText('From date'), '2099-01-01')
+    await user.type(screen.getByLabelText('To date'), '2099-01-31')
+    await user.type(screen.getByLabelText('Min price'), '100')
+    await user.type(screen.getByLabelText('Max price'), '900')
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+
+    expect(searchEvents).toHaveBeenCalledWith({
+      name: 'rock',
+      venue: 'arena',
+      category: 'concert',
+      start_after: new Date('2099-01-01T00:00:00').toISOString(),
+      start_before: new Date('2099-01-31T23:59:59').toISOString(),
+      min_price: '100',
+      max_price: '900',
+    })
+    expect(await findCard('Rock Night')).toBeDefined()
+  })
+
+  it('explains when nothing matches the search', async () => {
+    vi.mocked(listEvents).mockResolvedValue([buildEvent()])
+    vi.mocked(searchEvents).mockResolvedValue([])
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.type(screen.getByLabelText('Name'), 'jazz')
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+
+    expect(
+      await screen.findByText('No events match your search.'),
+    ).toBeInTheDocument()
+  })
+
+  it('shows all events again after clearing the filters', async () => {
+    vi.mocked(listEvents).mockResolvedValue([buildEvent()])
+    vi.mocked(searchEvents).mockResolvedValue([])
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.type(screen.getByLabelText('Name'), 'jazz')
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    await screen.findByText('No events match your search.')
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+
+    expect(await findCard('Rock Night')).toBeDefined()
+    expect(screen.getByLabelText('Name')).toHaveValue('')
   })
 })

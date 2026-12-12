@@ -86,3 +86,27 @@ export function listEvents(): Promise<TicketEvent[]> {
 
   return apiRequest<TicketEvent[]>('/api/events', {}, accessToken)
 }
+
+export type EventFilters = Partial<
+  Record<
+    | 'name'
+    | 'venue'
+    | 'category'
+    | 'start_after'
+    | 'start_before'
+    | 'min_price'
+    | 'max_price',
+    string
+  >
+>
+
+export function searchEvents(filters: EventFilters): Promise<TicketEvent[]> {
+  const accessToken = sessionStorage.getItem('access_token') ?? undefined
+  const query = new URLSearchParams(filters).toString()
+
+  return apiRequest<TicketEvent[]>(
+    `/api/events/search?${query}`,
+    {},
+    accessToken,
+  )
+}
