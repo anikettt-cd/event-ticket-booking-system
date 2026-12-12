@@ -17,7 +17,12 @@ def create_database_engine(database_url: SecretStr) -> Engine:
 
 settings = get_settings()
 engine = create_database_engine(settings.database_url)
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+SessionLocal = sessionmaker(
+    bind=engine,
+    autoflush=False,
+    autocommit=False,
+    expire_on_commit=False,
+)
 
 
 class Base(DeclarativeBase):

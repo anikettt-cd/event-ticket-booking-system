@@ -5,7 +5,7 @@ from uuid import UUID
 
 import jwt
 from pwdlib import PasswordHash
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from event_ticketing_api.core.config import get_settings
@@ -24,8 +24,9 @@ def register_user(db: Session, request: RegistrationRequest) -> User:
         role="customer",
     )
     db.add(user)
-    db.commit()
+    db.flush()
     db.refresh(user)
+    db.commit()
     return user
 
 
@@ -55,3 +56,37 @@ def create_access_token(user_id: UUID) -> tuple[str, int]:
         algorithm=settings.jwt_algorithm,
     )
     return token, expires_in
+
+
+def create_initial_admin(
+    db: Session,
+    email: str,
+    password: str,
+) -> User:
+    """Create the first administrator account only."""
+    request = RegistrationRequest(email=email, password=password)
+
+    db.execute(text("SELECT pg_advisory_xact_lock(741852, 963)"))
+
+    existing_admin = db.scalar(
+        select(User).where(User.role == "admin")
+    )
+    if existing_admin is not None:
+        raise ValueError("An administrator account already exists")
+
+    existing_user = db.scalar(
+        select(User).where(User.email == str(request.email))
+    )
+    if existing_user is not None:
+        raise ValueError("Email is already registered")
+
+    admin = User(
+        email=str(request.email),
+        password_hash=password_hash.hash(request.password),
+        role="admin",
+    )
+    db.add(admin)
+    db.flush()
+    db.refresh(admin)
+    db.commit()
+    return admin

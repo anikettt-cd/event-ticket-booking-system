@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from event_ticketing_api.models.event import Event
 from event_ticketing_api.schemas.events import EventCreate, EventUpdate
 
+
 def create_event(db: Session, request: EventCreate) -> Event:
     """Create an event with all seats initially available."""
     event = Event(
@@ -18,10 +19,10 @@ def create_event(db: Session, request: EventCreate) -> Event:
         available_seats=request.capacity,
     )
     db.add(event)
-    db.commit()
+    db.flush()
     db.refresh(event)
+    db.commit()
     return event
-
 
 def list_upcoming_events(db: Session) -> list[Event]:
     """Return future events in start-time order."""
@@ -77,8 +78,9 @@ def update_event(
         return None
     for field, value in request.model_dump().items():
         setattr(event, field, value)
-    db.commit()
+    db.flush()
     db.refresh(event)
+    db.commit()
     return event
 
 
@@ -102,24 +104,24 @@ def delete_event(db: Session, event_id: UUID) -> bool:
 
 def add_event_seats(db: Session, event_id: UUID, seats: int) -> Event | None:
     """Increase event capacity and available inventory atomically."""
-    result = db.execute(
-        update(Event)
-        .where(Event.id == event_id)
-        .values(
-            capacity=Event.capacity + seats,
-            available_seats=Event.available_seats + seats,
-        )
-        .returning(Event.id)
-        .execution_options(synchronize_session=False)
-    ).scalar_one_or_none()
+    try:
+        event = db.scalars(
+            update(Event)
+            .where(Event.id == event_id)
+            .values(
+                capacity=Event.capacity + seats,
+                available_seats=Event.available_seats + seats,
+            )
+            .returning(Event)
+            .execution_options(synchronize_session=False)
+        ).one_or_none()
 
-    if result is None:
-        return None
+        if event is None:
+            return None
 
-    db.commit()
+        db.commit()
+        return event
 
-    event = db.get(Event, event_id)
-    if event is None:
-        raise RuntimeError("Event disappeared after adding seats")
-
-    return event
+    except Exception:
+        db.rollback()
+        raise

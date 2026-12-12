@@ -77,9 +77,8 @@ def create_booking(
 
         db.add(booking)
         db.flush()
-        db.commit()
         db.refresh(booking)
-
+        db.commit()
         return booking
 
     except Exception:
@@ -107,6 +106,7 @@ class BookingNotFoundError(Exception):
 class BookingNotCancellableError(Exception):
     """Raised when a booking is already cancelled or its event has started."""
 
+
 def cancel_booking(
     db: Session,
     customer: User,
@@ -114,14 +114,45 @@ def cancel_booking(
 ) -> Booking:
     """Cancel a customer's booking and restore inventory atomically."""
     try:
+        # Find the event without locking the booking row first.
+        event_id = db.scalar(
+            select(Booking.event_id).where(
+                Booking.id == booking_id,
+                Booking.user_id == customer.id,
+            )
+        )
+
+        if event_id is None:
+            raise BookingNotFoundError
+
+        # Acquire the event lock before changing booking status.
+        event = db.execute(
+            select(Event)
+            .where(Event.id == event_id)
+            .with_for_update()
+        ).scalar_one_or_none()
+
+        if event is None:
+            raise BookingNotFoundError
+
+        # Evaluate the start-time condition after acquiring the lock.
+        event_is_cancellable = db.scalar(
+            select(Event.id).where(
+                Event.id == event_id,
+                Event.starts_at > func.statement_timestamp(),
+            )
+        )
+
+        if event_is_cancellable is None:
+            raise BookingNotCancellableError
+
         cancellation_result = db.execute(
             update(Booking)
             .where(
                 Booking.id == booking_id,
                 Booking.user_id == customer.id,
+                Booking.event_id == event_id,
                 Booking.status == "confirmed",
-                Booking.event_id == Event.id,
-                Event.starts_at > func.statement_timestamp(),
             )
             .values(
                 status="cancelled",
@@ -132,23 +163,9 @@ def cancel_booking(
         ).one_or_none()
 
         if cancellation_result is None:
-            existing_booking = db.execute(
-                select(Booking.status, Event.starts_at)
-                .join(Event, Booking.event_id == Event.id)
-                .where(
-                    Booking.id == booking_id,
-                    Booking.user_id == customer.id,
-                )
-            ).one_or_none()
-
-            db.rollback()
-
-            if existing_booking is None:
-                raise BookingNotFoundError
-
             raise BookingNotCancellableError
 
-        event_id, tickets = cancellation_result
+        _, tickets = cancellation_result
 
         db.execute(
             update(Event)
@@ -159,12 +176,11 @@ def cancel_booking(
             .execution_options(synchronize_session=False)
         )
 
-        db.commit()
-
         booking = db.get(Booking, booking_id)
         if booking is None:
-            raise RuntimeError("Cancelled booking could not be reloaded")
+            raise RuntimeError("Cancelled booking could not be loaded")
 
+        db.commit()
         return booking
 
     except Exception:

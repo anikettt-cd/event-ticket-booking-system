@@ -6,10 +6,10 @@ from uuid import uuid4
 
 import jwt
 import pytest
+from event_ticketing_api.core.config import get_settings
+from event_ticketing_api.services.auth import password_hash
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-
-from event_ticketing_api.core.config import get_settings
 
 
 def test_register_creates_customer_and_does_not_return_password(
@@ -216,3 +216,133 @@ def test_admin_guard_rejects_customers_and_accepts_admins() -> None:
 
     assert error.value.status_code == 403
     assert require_admin(admin) is admin
+
+
+def test_initial_admin_can_be_created_with_a_hashed_password(
+    test_session_factory,
+) -> None:
+    from event_ticketing_api.services.auth import create_initial_admin
+
+    with test_session_factory() as db:
+        admin = create_initial_admin(
+            db,
+            email="admin@example.com",
+            password="secure-admin-password",
+        )
+
+        assert admin.email == "admin@example.com"
+        assert admin.role == "admin"
+        assert admin.password_hash != "secure-admin-password"
+        assert password_hash.verify(
+            "secure-admin-password",
+            admin.password_hash,
+        )
+
+def test_initial_admin_cannot_be_created_twice(
+    test_session_factory,
+) -> None:
+    from event_ticketing_api.services.auth import create_initial_admin
+
+    with test_session_factory() as db:
+        create_initial_admin(
+            db,
+            email="admin@example.com",
+            password="secure-admin-password",
+        )
+
+        with pytest.raises(
+            ValueError,
+            match="An administrator account already exists",
+        ):
+            create_initial_admin(
+                db,
+                email="another-admin@example.com",
+                password="another-secure-password",
+            )
+
+
+def test_initial_admin_does_not_promote_an_existing_customer(
+    test_session_factory,
+) -> None:
+    from event_ticketing_api.schemas.auth import RegistrationRequest
+    from event_ticketing_api.services.auth import create_initial_admin, register_user
+
+    with test_session_factory() as db:
+        customer = register_user(
+            db,
+            RegistrationRequest(
+                email="customer@example.com",
+                password="customer-password",
+            ),
+        )
+
+        with pytest.raises(ValueError, match="Email is already registered"):
+            create_initial_admin(
+                db,
+                email=customer.email,
+                password="secure-admin-password",
+            )
+
+        assert customer.role == "customer"
+
+@pytest.mark.parametrize(
+    ("email", "password"),
+    [
+        ("invalid-email", "secure-admin-password"),
+        ("admin@example.com", "short"),
+    ],
+)
+def test_initial_admin_rejects_invalid_credentials(
+    test_session_factory,
+    email: str,
+    password: str,
+) -> None:
+    from event_ticketing_api.services.auth import create_initial_admin
+    from pydantic import ValidationError
+
+    with test_session_factory() as db, pytest.raises(ValidationError):
+        create_initial_admin(
+            db,
+            email=email,
+            password=password,
+        )
+
+
+@pytest.mark.parametrize(
+    "missing_claim",
+    ["sub", "exp", "iat"],
+)
+def test_auth_me_rejects_tokens_missing_required_claims(
+    client: TestClient,
+    missing_claim: str,
+) -> None:
+    registration = client.post(
+        "/api/auth/register",
+        json={
+            "email": "alice@example.com",
+            "password": "correct-horse-1",
+        },
+    )
+    assert registration.status_code == 201
+
+    settings = get_settings()
+    now = datetime.now(UTC)
+    claims = {
+        "sub": registration.json()["id"],
+        "iat": now,
+        "exp": now + timedelta(minutes=5),
+    }
+    claims.pop(missing_claim)
+
+    token = jwt.encode(
+        claims,
+        settings.jwt_secret_key.get_secret_value(),
+        algorithm=settings.jwt_algorithm,
+    )
+
+    response = client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 401

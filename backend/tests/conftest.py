@@ -5,12 +5,11 @@ import os
 from collections.abc import Generator, Iterator
 
 import pytest
+from event_ticketing_api.core.config import get_settings
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
-
-from event_ticketing_api.core.config import get_settings
 
 settings = get_settings()
 os.environ["DATABASE_URL"] = settings.test_database_url.get_secret_value()
@@ -47,6 +46,7 @@ def test_session_factory() -> Iterator[sessionmaker[Session]]:
         bind=connection,
         autoflush=False,
         autocommit=False,
+        expire_on_commit=False,
         join_transaction_mode="create_savepoint",
     )
     try:
@@ -72,3 +72,13 @@ def client(
             yield test_client
     finally:
         app.dependency_overrides.clear()
+
+@pytest.fixture
+def independent_session_factory() -> sessionmaker[Session]:
+    """Create sessions backed by independent PostgreSQL connections."""
+    return sessionmaker(
+        bind=engine,
+        autoflush=False,
+        autocommit=False,
+        expire_on_commit=False,
+    )

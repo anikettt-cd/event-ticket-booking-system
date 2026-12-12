@@ -6,12 +6,11 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session, sessionmaker
-
 from event_ticketing_api.models.event import Event
 from event_ticketing_api.models.user import User
 from event_ticketing_api.services.auth import create_access_token
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session, sessionmaker
 
 
 def auth_headers(token: str) -> dict[str, str]:
@@ -173,7 +172,7 @@ def test_booking_rejects_quantity_above_available_inventory(
 def test_booking_rejects_invalid_ticket_quantity(
     client: TestClient,
     test_session_factory: sessionmaker[Session],
-    tickets: int | float | bool,
+    tickets: float | bool,
 ) -> None:
     customer_token = token_for_role(test_session_factory, "customer")
 
@@ -416,3 +415,39 @@ def test_customer_cannot_cancel_booking_after_event_has_started(
 
         assert updated_event is not None
         assert updated_event.available_seats == 3
+
+
+def test_booking_exactly_remaining_seats_sells_out_event(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    event = create_event(client, test_session_factory, capacity=3)
+    customer_token = token_for_role(test_session_factory, "customer")
+
+    booking = client.post(
+        f"/api/events/{event['id']}/book",
+        json={"tickets": 3},
+        headers=auth_headers(customer_token),
+    )
+
+    assert booking.status_code == 201
+
+    with test_session_factory() as session:
+        updated_event = session.get(Event, event["id"])
+
+        assert updated_event is not None
+        assert updated_event.available_seats == 0
+
+    another_booking = client.post(
+        f"/api/events/{event['id']}/book",
+        json={"tickets": 1},
+        headers=auth_headers(customer_token),
+    )
+
+    assert another_booking.status_code == 409
+
+    with test_session_factory() as session:
+        updated_event = session.get(Event, event["id"])
+
+        assert updated_event is not None
+        assert updated_event.available_seats == 0

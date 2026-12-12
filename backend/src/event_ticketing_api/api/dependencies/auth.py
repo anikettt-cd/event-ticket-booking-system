@@ -37,6 +37,7 @@ def get_current_user(
             credentials.credentials,
             settings.jwt_secret_key.get_secret_value(),
             algorithms=[settings.jwt_algorithm],
+            options={"require": ["sub", "iat", "exp"]},
         )
         user_id = UUID(payload["sub"])
     except (jwt.InvalidTokenError, KeyError, TypeError, ValueError) as exc:

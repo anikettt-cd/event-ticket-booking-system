@@ -4,11 +4,10 @@
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session, sessionmaker
-
 from event_ticketing_api.models.user import User
 from event_ticketing_api.services.auth import create_access_token
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session, sessionmaker
 
 
 def make_event_payload(**overrides: object) -> dict[str, object]:
@@ -415,3 +414,25 @@ def test_adding_invalid_seat_quantities_is_rejected(
             headers=auth_headers(token),
         )
         assert response.status_code == 422
+
+
+def test_customer_cannot_delete_event(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    admin_token = token_for_role(test_session_factory, "admin")
+    customer_token = token_for_role(test_session_factory, "customer")
+
+    created = client.post(
+        "/api/events",
+        json=make_event_payload(),
+        headers=auth_headers(admin_token),
+    )
+    assert created.status_code == 201
+
+    response = client.delete(
+        f"/api/events/{created.json()['id']}",
+        headers=auth_headers(customer_token),
+    )
+
+    assert response.status_code == 403
