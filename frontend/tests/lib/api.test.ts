@@ -1,5 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { loginUser, registerUser } from "../../src/lib/api";
+import { getCurrentUser, loginUser, registerUser } from '../../src/lib/api'
 
 describe("Authentication API", () => {
   afterEach(() => {
@@ -88,3 +87,36 @@ describe("Authentication API", () => {
     ).rejects.toThrow("Incorrect email or password");
   });
 });
+
+
+it('fetches the current user with a Bearer token', async () => {
+  const mockUser = {
+    id: 'user-123',
+    email: 'test@example.com',
+    role: 'customer',
+  }
+
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(JSON.stringify(mockUser), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  )
+
+  const result = await getCurrentUser('test-jwt-token')
+
+  expect(fetchMock).toHaveBeenCalledWith(
+    'http://localhost:8000/api/auth/me',
+    expect.objectContaining({
+      headers: expect.any(Headers),
+    }),
+  )
+
+  const requestHeaders = fetchMock.mock.calls[0][1]?.headers
+
+  expect(new Headers(requestHeaders).get('Authorization')).toBe(
+    'Bearer test-jwt-token',
+  )
+
+  expect(result).toEqual(mockUser)
+})

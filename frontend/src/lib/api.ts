@@ -1,4 +1,3 @@
-
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
 
 export interface User {
@@ -18,16 +17,34 @@ export interface AuthCredentials {
   password: string
 }
 
+export interface TicketEvent {
+  id: string
+  event_code: string
+  name: string
+  venue: string
+  category: string
+  starts_at: string
+  ticket_price: string
+  capacity: number
+  available_seats: number
+}
+
 async function apiRequest<T>(
   endpoint: string,
   options: RequestInit = {},
+  accessToken?: string,
 ): Promise<T> {
+  const headers = new Headers(options.headers)
+
+  headers.set('Content-Type', 'application/json')
+
+  if (accessToken) {
+    headers.set('Authorization', `Bearer ${accessToken}`)
+  }
+
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
+    headers,
   })
 
   const data = await response.json()
@@ -58,4 +75,14 @@ export function loginUser(
     method: 'POST',
     body: JSON.stringify(credentials),
   })
+}
+
+export function getCurrentUser(accessToken: string): Promise<User> {
+  return apiRequest<User>('/api/auth/me', {}, accessToken)
+}
+
+export function listEvents(): Promise<TicketEvent[]> {
+  const accessToken = sessionStorage.getItem('access_token') ?? undefined
+
+  return apiRequest<TicketEvent[]>('/api/events', {}, accessToken)
 }
