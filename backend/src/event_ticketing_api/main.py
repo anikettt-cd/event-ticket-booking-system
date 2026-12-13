@@ -10,12 +10,13 @@ from event_ticketing_api.api.routes.auth import router as auth_router
 from event_ticketing_api.api.routes.bookings import router as bookings_router
 from event_ticketing_api.api.routes.events import router as events_router
 from event_ticketing_api.db.session import engine
+from event_ticketing_api.core.config import get_settings
 
 app = FastAPI(title="Event Ticket Booking API", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=get_settings().cors_origins,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
