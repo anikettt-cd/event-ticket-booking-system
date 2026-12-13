@@ -1,15 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <defs>
-    <mask id="ticket-cutouts">
-      <rect x="8" y="14" width="84" height="72" rx="16" fill="white" />
-      <circle cx="8" cy="50" r="10" fill="black" />
-      <circle cx="92" cy="50" r="10" fill="black" />
-      <path d="M27 52 L42 67 L73 36" fill="none" stroke="black" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" />
-    </mask>
-  </defs>
-  <g mask="url(#ticket-cutouts)">
-    <polygon points="0,0 62,0 32,58 0,58" fill="#10B981" />
-    <polygon points="0,56 34,56 54,100 0,100" fill="#2563EB" />
-    <polygon points="60,0 100,0 100,100 52,100 32,58" fill="#F59E0B" />
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <rect width="24" height="24" rx="6" fill="#E11D48" />
+  <path d="M4 9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1.5a1.5 1.5 0 0 0 0 3V15a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1.5a1.5 1.5 0 0 0 0-3V9Z" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M14 7v10" stroke="#FFFFFF" stroke-width="1.8" stroke-dasharray="2 2" stroke-linecap="round" />
 </svg>
