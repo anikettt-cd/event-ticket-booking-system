@@ -14,7 +14,6 @@ from event_ticketing_api.services.auth import create_access_token
 def make_event_payload(**overrides: object) -> dict[str, object]:
     """Build a valid event request with an upcoming timezone-aware start."""
     payload: dict[str, object] = {
-        "event_code": f"EVT-{uuid4().hex[:8].upper()}",
         "name": "Live Music Night",
         "venue": "City Hall",
         "category": "concert",
@@ -65,6 +64,11 @@ def test_admin_creates_event_and_inventory_starts_at_capacity(
     assert response.json()["capacity"] == 120
     assert response.json()["available_seats"] == 120
 
+    event_code = response.json()["event_code"]
+    assert event_code.startswith("EVT-")
+    assert len(event_code) == 12
+    assert all(char in "0123456789ABCDEF" for char in event_code[4:])
+
 
 def test_only_admins_can_create_events(
     client: TestClient,
@@ -106,21 +110,22 @@ def test_authenticated_event_list_returns_only_upcoming_events_in_start_order(
     admin_token = token_for_role(test_session_factory, "admin")
     customer_token = token_for_role(test_session_factory, "customer")
     now = datetime.now(UTC)
+
     later = make_event_payload(
-        event_code="EVT-LATER",
         name="Later Show",
         starts_at=(now + timedelta(days=20)).isoformat(),
     )
     earlier = make_event_payload(
-        event_code="EVT-EARLIER",
         name="Earlier Show",
         starts_at=(now + timedelta(days=5)).isoformat(),
     )
     past = make_event_payload(
-        event_code="EVT-PAST",
         name="Past Show",
         starts_at=(now - timedelta(days=1)).isoformat(),
     )
+
+    created_codes: dict[str, str] = {}
+
     for payload in (later, past, earlier):
         created = client.post(
             "/api/events",
@@ -128,6 +133,7 @@ def test_authenticated_event_list_returns_only_upcoming_events_in_start_order(
             headers=auth_headers(admin_token),
         )
         assert created.status_code == 201
+        created_codes[str(payload["name"])] = created.json()["event_code"]
 
     response = client.get(
         "/api/events",
@@ -136,8 +142,8 @@ def test_authenticated_event_list_returns_only_upcoming_events_in_start_order(
 
     assert response.status_code == 200
     assert [event["event_code"] for event in response.json()] == [
-        "EVT-EARLIER",
-        "EVT-LATER",
+        created_codes["Earlier Show"],
+        created_codes["Later Show"],
     ]
 
 
@@ -148,8 +154,8 @@ def test_authenticated_event_search_combines_text_category_date_and_price_filter
     admin_token = token_for_role(test_session_factory, "admin")
     customer_token = token_for_role(test_session_factory, "customer")
     start = datetime.now(UTC) + timedelta(days=10)
+
     matches = make_event_payload(
-        event_code="EVT-MATCH",
         name="Jazz in the Park",
         venue="Riverside Park",
         category="concert",
@@ -157,13 +163,15 @@ def test_authenticated_event_search_combines_text_category_date_and_price_filter
         ticket_price="35.00",
     )
     different_venue = make_event_payload(
-        event_code="EVT-OTHER",
         name="Jazz in the Park",
         venue="Town Theatre",
         category="concert",
         starts_at=start.isoformat(),
         ticket_price="35.00",
     )
+
+    matching_event_code = ""
+
     for payload in (matches, different_venue):
         created = client.post(
             "/api/events",
@@ -171,6 +179,9 @@ def test_authenticated_event_search_combines_text_category_date_and_price_filter
             headers=auth_headers(admin_token),
         )
         assert created.status_code == 201
+
+        if payload["venue"] == "Riverside Park":
+            matching_event_code = created.json()["event_code"]
 
     response = client.get(
         "/api/events/search",
@@ -187,38 +198,42 @@ def test_authenticated_event_search_combines_text_category_date_and_price_filter
     )
 
     assert response.status_code == 200
-    assert [event["event_code"] for event in response.json()] == ["EVT-MATCH"]
+    assert [event["event_code"] for event in response.json()] == [
+        matching_event_code
+    ]
 
 
-def test_duplicate_event_code_is_rejected_on_create_and_update(
+def test_backend_generates_unique_event_codes_and_rejects_duplicate_code_on_update(
     client: TestClient,
     test_session_factory: sessionmaker[Session],
 ) -> None:
     token = token_for_role(test_session_factory, "admin")
     headers = auth_headers(token)
+
     first = client.post(
         "/api/events",
-        json=make_event_payload(event_code="EVT-DUPLICATE"),
+        json=make_event_payload(),
         headers=headers,
     )
     second = client.post(
         "/api/events",
-        json=make_event_payload(event_code="EVT-DUPLICATE"),
+        json=make_event_payload(),
         headers=headers,
     )
-    another = client.post(
-        "/api/events",
-        json=make_event_payload(event_code="EVT-ANOTHER"),
-        headers=headers,
-    )
+
     assert first.status_code == 201
-    assert second.status_code == 409
-    assert another.status_code == 201
-    update_payload = make_event_payload(event_code="EVT-DUPLICATE")
+    assert second.status_code == 201
+
+    first_code = first.json()["event_code"]
+    second_code = second.json()["event_code"]
+
+    assert first_code != second_code
+
+    update_payload = make_event_payload(event_code=first_code)
     update_payload.pop("capacity")
 
     update = client.put(
-        f"/api/events/{another.json()['id']}",
+        f"/api/events/{second.json()['id']}",
         json=update_payload,
         headers=headers,
     )
@@ -232,12 +247,14 @@ def test_event_update_preserves_inventory_and_requires_admin(
 ) -> None:
     admin_token = token_for_role(test_session_factory, "admin")
     customer_token = token_for_role(test_session_factory, "customer")
+
     created = client.post(
         "/api/events",
         json=make_event_payload(capacity=80),
         headers=auth_headers(admin_token),
     )
     assert created.status_code == 201
+
     update_payload = make_event_payload(
         event_code=created.json()["event_code"],
         name="Updated Event Name",
@@ -267,6 +284,7 @@ def test_admin_deletes_event_and_unknown_event_returns_not_found(
     test_session_factory: sessionmaker[Session],
 ) -> None:
     token = token_for_role(test_session_factory, "admin")
+
     created = client.post(
         "/api/events",
         json=make_event_payload(),
@@ -369,6 +387,8 @@ def test_only_admins_can_add_seats(
         json=make_event_payload(capacity=100),
         headers=auth_headers(admin_token),
     )
+    assert created.status_code == 201
+
     event_id = created.json()["id"]
 
     response = client.post(
@@ -401,11 +421,14 @@ def test_adding_invalid_seat_quantities_is_rejected(
     test_session_factory: sessionmaker[Session],
 ) -> None:
     token = token_for_role(test_session_factory, "admin")
+
     created = client.post(
         "/api/events",
         json=make_event_payload(),
         headers=auth_headers(token),
     )
+    assert created.status_code == 201
+
     event_id = created.json()["id"]
 
     for seats in (0, -1, 1.5, True):

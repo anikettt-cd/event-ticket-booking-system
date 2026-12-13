@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 from decimal import Decimal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import Select, select, update
 from sqlalchemy.exc import IntegrityError
@@ -16,6 +16,7 @@ def create_event(db: Session, request: EventCreate) -> Event:
     """Create an event with all seats initially available."""
     event = Event(
         **request.model_dump(),
+        event_code=f"EVT-{uuid4().hex[:8].upper()}",
         available_seats=request.capacity,
     )
     db.add(event)

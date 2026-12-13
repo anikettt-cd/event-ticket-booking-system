@@ -21,12 +21,12 @@ EventCategory = Annotated[
 ]
 
 
+
 class EventDetails(BaseModel):
     """Fields that describe an event, excluding its seat inventory."""
 
     model_config = ConfigDict(extra="forbid")
 
-    event_code: EventCode
     name: EventName
     venue: EventVenue
     category: EventCategory
@@ -50,6 +50,9 @@ class EventCreate(EventDetails):
 
 class EventUpdate(EventDetails):
     """Update event details without changing seat inventory."""
+
+    event_code: EventCode
+
 
 
 class EventResponse(BaseModel):

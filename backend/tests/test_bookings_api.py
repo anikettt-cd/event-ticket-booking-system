@@ -48,7 +48,6 @@ def create_event(
     response = client.post(
         "/api/events",
         json={
-            "event_code": f"EVT-{uuid4().hex[:8].upper()}",
             "name": "Live Music Night",
             "venue": "City Hall",
             "category": "concert",
