@@ -3,7 +3,10 @@ import {
   listEvents,
   loginUser,
   registerUser,
+  getMyBookings,
+  cancelBooking,
 } from '../../src/lib/api'
+
 
 describe("Authentication API", () => {
   afterEach(() => {
@@ -155,4 +158,87 @@ it('fetches events including their image URLs', async () => {
   expect(result[0].image_url).toBe(
     'https://example.com/concert.jpg',
   )
+})
+
+
+it('fetches the authenticated user bookings', async () => {
+  sessionStorage.setItem('access_token', 'test-jwt-token')
+
+  const mockBookings = [
+    {
+      id: 'booking-123',
+      event_id: 'event-123',
+      tickets: 2,
+      ticket_price_at_booking: '499.00',
+      total_price: '998.00',
+      status: 'confirmed',
+      created_at: '2026-12-13T10:00:00Z',
+      cancelled_at: null,
+    },
+  ]
+
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(JSON.stringify(mockBookings), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  )
+
+  const result = await getMyBookings()
+
+  expect(fetchMock).toHaveBeenCalledWith(
+    'http://localhost:8000/api/bookings/me',
+    expect.objectContaining({
+      headers: expect.any(Headers),
+    }),
+  )
+
+  const requestHeaders = fetchMock.mock.calls[0][1]?.headers
+
+  expect(new Headers(requestHeaders).get('Authorization')).toBe(
+    'Bearer test-jwt-token',
+  )
+
+  expect(result).toEqual(mockBookings)
+})
+
+
+it('cancels a booking using the authenticated user token', async () => {
+  sessionStorage.setItem('access_token', 'test-jwt-token')
+
+  const mockResponse = {
+    id: 'booking-123',
+    event_id: 'event-123',
+    tickets: 2,
+    ticket_price_at_booking: '499.00',
+    total_price: '998.00',
+    status: 'cancelled',
+    created_at: '2026-12-13T10:00:00Z',
+    cancelled_at: '2026-12-13T11:00:00Z',
+  }
+
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(JSON.stringify(mockResponse), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  )
+
+  const result = await cancelBooking('booking-123')
+
+  expect(fetchMock).toHaveBeenCalledWith(
+    'http://localhost:8000/api/bookings/booking-123/cancel',
+    expect.objectContaining({
+      method: 'POST',
+      headers: expect.any(Headers),
+    }),
+  )
+
+  const requestHeaders = fetchMock.mock.calls[0][1]?.headers
+
+  expect(new Headers(requestHeaders).get('Authorization')).toBe(
+    'Bearer test-jwt-token',
+  )
+
+  expect(result.status).toBe('cancelled')
 })

@@ -30,6 +30,19 @@ export interface TicketEvent {
   image_url?: string | null
 }
 
+
+export interface Booking {
+  id: string
+  event_id: string
+  tickets: number
+  ticket_price_at_booking: string
+  total_price: string
+  status: string
+  created_at: string
+  cancelled_at: string | null
+}
+
+
 async function apiRequest<T>(
   endpoint: string,
   options: RequestInit = {},
@@ -121,3 +134,21 @@ export function bookEvent(eventId: string, tickets: number): Promise<void> {
     accessToken,
   )
 }
+
+export function getMyBookings(): Promise<Booking[]> {
+  const accessToken = sessionStorage.getItem('access_token') ?? undefined
+
+  return apiRequest<Booking[]>('/api/bookings/me', {}, accessToken)
+}
+
+
+export function cancelBooking(bookingId: string): Promise<Booking> {
+  const accessToken = sessionStorage.getItem('access_token') ?? undefined
+
+  return apiRequest<Booking>(
+    `/api/bookings/${bookingId}/cancel`,
+    { method: 'POST' },
+    accessToken,
+  )
+}
+
