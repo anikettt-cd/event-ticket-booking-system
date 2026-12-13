@@ -288,7 +288,7 @@ function AdminEventsPage() {
           </div>
         )}
 
-        {view === "manage" && (
+        {view === "manage" && !editingEvent && (
           <section>
             <div className="mb-6 flex items-center justify-between gap-4">
               <h2 className="text-2xl font-bold text-slate-900">
