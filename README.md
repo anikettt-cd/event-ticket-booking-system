@@ -549,7 +549,7 @@ page refreshes work in the single-page app.
 ```bash
 alembic upgrade head && uvicorn event_ticketing_api.main:app --host 0.0.0.0 --port $PORT
 ```
-
+Had to run this both because render don't give shell 🙂
 Configure the production database URL, the JWT secret and `CORS_ORIGINS` in the
 Render environment. `CORS_ORIGINS` must include the deployed frontend origin.
 
