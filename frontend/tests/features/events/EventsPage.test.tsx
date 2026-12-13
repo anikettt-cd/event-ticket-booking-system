@@ -168,4 +168,57 @@ describe('EventsPage', () => {
     expect(await findCard('Rock Night')).toBeDefined()
     expect(screen.getByLabelText('Name')).toHaveValue('')
   })
+
+  it('shows quick category filters for event discovery', async () => {
+  vi.mocked(listEvents).mockResolvedValue([])
+  renderPage()
+
+  expect(
+    await screen.findByRole('button', { name: 'All Events' }),
+  ).toBeInTheDocument()
+
+  expect(screen.getByRole('button', { name: 'Concert' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Conference' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Sports' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Theatre' })).toBeInTheDocument()
+  })
+
+  it('filters events when a category is selected', async () => {
+  vi.mocked(listEvents).mockResolvedValue([])
+  vi.mocked(searchEvents).mockResolvedValue([buildEvent()])
+  const user = userEvent.setup()
+  renderPage()
+
+  await user.click(
+    await screen.findByRole('button', { name: 'Concert' }),
+  )
+
+  expect(searchEvents).toHaveBeenCalledWith({ category: 'concert' })
+  expect(await findCard('Rock Night')).toBeDefined()
+  })
+
+  it('shows category, price range and location dropdowns', async () => {
+  vi.mocked(listEvents).mockResolvedValue([
+    buildEvent({ venue: 'City Arena' }),
+    buildEvent({
+      id: '2',
+      name: 'Tech Summit',
+      venue: 'Convention Centre',
+      category: 'conference',
+      ticket_price: '1500.00',
+    }),
+  ])
+
+  renderPage()
+
+  expect(await screen.findByLabelText('Category')).toBeInTheDocument()
+  expect(screen.getByLabelText('Price range')).toBeInTheDocument()
+  expect(screen.getByLabelText('Location')).toBeInTheDocument()
+
+  expect(screen.getByRole('option', { name: 'City Arena' })).toBeInTheDocument()
+  expect(
+    screen.getByRole('option', { name: 'Convention Centre' }),
+  ).toBeInTheDocument()
+  })
 })
+

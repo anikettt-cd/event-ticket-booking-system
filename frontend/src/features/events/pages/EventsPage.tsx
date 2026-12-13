@@ -1,210 +1,162 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from "react";
 import {
   listEvents,
   searchEvents,
   type EventFilters,
   type TicketEvent,
-} from '../../../lib/api'
-import EventCard from '../components/EventCard'
-import NavBar from '../components/NavBar'
+} from "../../../lib/api";
+import EventCard from "../components/EventCard";
+import NavBar from "../components/NavBar";
+import FeaturedEventsSlider from "../components/FeaturedEventsSlider";
 
-const initialFilters = {
-  name: '',
-  venue: '',
-  category: '',
-  fromDate: '',
-  toDate: '',
-  minPrice: '',
-  maxPrice: '',
-}
+const eventCategories = [
+  { label: "Concert", value: "concert" },
+  { label: "Conference", value: "conference" },
+  { label: "Sports", value: "sports" },
+  { label: "Theatre", value: "theatre" },
+];
 
 function EventsPage() {
-  const [events, setEvents] = useState<TicketEvent[] | null>(null)
-  const [error, setError] = useState('')
-  const [filters, setFilters] = useState(initialFilters)
-  const [loading, setLoading] = useState(false)
+  const [events, setEvents] = useState<TicketEvent[] | null>(null);
+  const [filters, setFilters] = useState<EventFilters>({});
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const requestId = useRef(0);
 
   useEffect(() => {
+    const currentRequest = ++requestId.current;
+
     listEvents()
-      .then(setEvents)
-      .catch((reason: unknown) =>
+      .then((results) => {
+        if (currentRequest === requestId.current) {
+          setEvents(results);
+        }
+      })
+      .catch((reason: unknown) => {
+        if (currentRequest === requestId.current) {
+          setError(
+            reason instanceof Error ? reason.message : "Unable to load events.",
+          );
+        }
+      });
+
+    return () => {
+      requestId.current++;
+    };
+  }, []);
+
+  async function runSearch(nextFilters: EventFilters) {
+    const currentRequest = ++requestId.current;
+
+    setFilters(nextFilters);
+    setError("");
+    setLoading(true);
+
+    try {
+      const results = await searchEvents(nextFilters);
+
+      if (currentRequest === requestId.current) {
+        setEvents(results);
+      }
+    } catch (reason: unknown) {
+      if (currentRequest === requestId.current) {
         setError(
-          reason instanceof Error ? reason.message : 'Unable to load events.',
-        ),
-      )
-  }, [])
-
-  function updateFilter(field: keyof typeof initialFilters, value: string) {
-    setFilters((current) => ({ ...current, [field]: value }))
-  }
-
-  async function handleSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    setLoading(true)
-
-    const query: EventFilters = {}
-
-    if (filters.name.trim()) query.name = filters.name.trim()
-    if (filters.venue.trim()) query.venue = filters.venue.trim()
-    if (filters.category.trim()) query.category = filters.category.trim()
-
-    if (filters.fromDate) {
-      query.start_after = new Date(
-        `${filters.fromDate}T00:00:00`,
-      ).toISOString()
-    }
-
-    if (filters.toDate) {
-      query.start_before = new Date(
-        `${filters.toDate}T23:59:59`,
-      ).toISOString()
-    }
-
-    if (filters.minPrice) query.min_price = filters.minPrice
-    if (filters.maxPrice) query.max_price = filters.maxPrice
-
-    try {
-      setEvents(await searchEvents(query))
-    } catch (reason: unknown) {
-      setError(
-        reason instanceof Error ? reason.message : 'Unable to search events.',
-      )
+          reason instanceof Error ? reason.message : "Unable to search events.",
+        );
+      }
     } finally {
-      setLoading(false)
+      if (currentRequest === requestId.current) {
+        setLoading(false);
+      }
     }
   }
 
-  async function handleClear() {
-    setFilters(initialFilters)
-    setError('')
-    setLoading(true)
+  function handleNavbarSearch(nextFilters: EventFilters) {
+    void runSearch(nextFilters);
+  }
+
+  function handleCategoryChange(category: string) {
+    const nextFilters = { ...filters };
+
+    if (category) {
+      nextFilters.category = category;
+    } else {
+      delete nextFilters.category;
+    }
+
+    void runSearch(nextFilters);
+  }
+
+  async function handleClearFilters() {
+    const currentRequest = ++requestId.current;
+
+    setFilters({});
+    setError("");
+    setLoading(true);
 
     try {
-      setEvents(await listEvents())
+      const results = await listEvents();
+
+      if (currentRequest === requestId.current) {
+        setEvents(results);
+      }
     } catch (reason: unknown) {
-      setError(
-        reason instanceof Error ? reason.message : 'Unable to load events.',
-      )
+      if (currentRequest === requestId.current) {
+        setError(
+          reason instanceof Error ? reason.message : "Unable to load events.",
+        );
+      }
     } finally {
-      setLoading(false)
+      if (currentRequest === requestId.current) {
+        setLoading(false);
+      }
     }
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <NavBar />
+    <>
+      <NavBar showEventSearch onEventSearch={handleNavbarSearch} />
+      <FeaturedEventsSlider events={events ?? []} />
+
+      <nav
+        aria-label="Event categories"
+        className="border-b border-slate-200 bg-white"
+      >
+        <div className="mx-auto flex max-w-6xl gap-3 overflow-x-auto px-4 py-4">
+          {[{ label: "All Events", value: "" }, ...eventCategories].map(
+            ({ label, value }) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => handleCategoryChange(value)}
+                aria-pressed={(filters.category ?? "") === value}
+                className={`shrink-0 rounded-full px-5 py-2 text-sm font-semibold transition ${
+                  (filters.category ?? "") === value
+                    ? "bg-indigo-600 text-white"
+                    : "border border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:text-indigo-600"
+                }`}
+              >
+                {label}
+              </button>
+            ),
+          )}
+        </div>
+      </nav>
 
       <main className="mx-auto max-w-6xl px-4 py-8">
-        <h1 className="mb-6 text-3xl font-bold text-slate-900">
-          Upcoming events
-        </h1>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-3xl font-bold text-slate-900">Upcoming Events</h1>
 
-        <form
-          onSubmit={handleSearch}
-          className="mb-8 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-        >
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-              Name
-              <input
-                type="text"
-                value={filters.name}
-                onChange={(event) => updateFilter('name', event.target.value)}
-                className="rounded-lg border border-slate-300 px-3 py-2"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-              Venue
-              <input
-                type="text"
-                value={filters.venue}
-                onChange={(event) => updateFilter('venue', event.target.value)}
-                className="rounded-lg border border-slate-300 px-3 py-2"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-              Category
-              <input
-                type="text"
-                value={filters.category}
-                onChange={(event) =>
-                  updateFilter('category', event.target.value)
-                }
-                className="rounded-lg border border-slate-300 px-3 py-2"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-              From date
-              <input
-                type="date"
-                value={filters.fromDate}
-                onChange={(event) =>
-                  updateFilter('fromDate', event.target.value)
-                }
-                className="rounded-lg border border-slate-300 px-3 py-2"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-              To date
-              <input
-                type="date"
-                value={filters.toDate}
-                onChange={(event) => updateFilter('toDate', event.target.value)}
-                className="rounded-lg border border-slate-300 px-3 py-2"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-              Min price
-              <input
-                type="number"
-                min="0"
-                value={filters.minPrice}
-                onChange={(event) =>
-                  updateFilter('minPrice', event.target.value)
-                }
-                className="rounded-lg border border-slate-300 px-3 py-2"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-              Max price
-              <input
-                type="number"
-                min="0"
-                value={filters.maxPrice}
-                onChange={(event) =>
-                  updateFilter('maxPrice', event.target.value)
-                }
-                className="rounded-lg border border-slate-300 px-3 py-2"
-              />
-            </label>
-          </div>
-
-          <div className="mt-5 flex flex-wrap gap-3">
-            <button
-              type="submit"
-              disabled={loading}
-              className="rounded-lg bg-indigo-600 px-5 py-2 font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-            >
-              Search
-            </button>
-
-            <button
-              type="button"
-              onClick={handleClear}
-              disabled={loading}
-              className="rounded-lg border border-slate-300 px-5 py-2 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-            >
-              Clear
-            </button>
-          </div>
-        </form>
+          <button
+            type="button"
+            onClick={handleClearFilters}
+            disabled={loading}
+            className="rounded-lg border border-slate-300 px-5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+          >
+            Clear filters
+          </button>
+        </div>
 
         {error && (
           <p role="alert" className="mb-4 text-red-600">
@@ -213,24 +165,22 @@ function EventsPage() {
         )}
 
         {loading && (
-          <p className="mb-4 text-slate-600">Loading events...</p>
+          <p className="mb-4 text-slate-600" role="status">
+            Loading events...
+          </p>
         )}
 
         {!loading && !error && events === null && (
-          <p className="text-slate-600">Loading events...</p>
+          <p className="text-slate-600" role="status">
+            Loading events...
+          </p>
         )}
 
         {!loading && !error && events?.length === 0 && (
           <p className="text-slate-600">
-            {filters.name ||
-            filters.venue ||
-            filters.category ||
-            filters.fromDate ||
-            filters.toDate ||
-            filters.minPrice ||
-            filters.maxPrice
-              ? 'No events match your search.'
-              : 'No upcoming events yet.'}
+            {Object.values(filters).some((value) => Boolean(value))
+              ? "No events match your search."
+              : "No upcoming events yet."}
           </p>
         )}
 
@@ -240,8 +190,8 @@ function EventsPage() {
           ))}
         </div>
       </main>
-    </div>
-  )
+    </>
+  );
 }
 
-export default EventsPage 
+export default EventsPage;
