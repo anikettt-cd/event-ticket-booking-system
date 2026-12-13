@@ -4,6 +4,7 @@ import pytest
 
 from event_ticketing_api.core.config import Settings
 from event_ticketing_api.db import session as database
+from pydantic import SecretStr
 
 
 def test_settings_keep_database_url_and_token_secret_secret() -> None:
@@ -42,3 +43,15 @@ def test_get_db_closes_the_session_after_use(monkeypatch: pytest.MonkeyPatch) ->
         next(dependency)
 
     assert session.closed
+
+def test_engine_converts_render_postgresql_url_to_psycopg() -> None:
+    engine = database.create_database_engine(
+        SecretStr(
+            "postgresql://ticket_booking_app:dev-pass@localhost:5432/ticket_booking_dev"
+        )
+    )
+
+    assert engine.url.drivername == "postgresql+psycopg"
+    assert engine.url.database == "ticket_booking_dev"
+
+    engine.dispose()
