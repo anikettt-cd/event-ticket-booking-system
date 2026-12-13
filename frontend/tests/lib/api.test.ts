@@ -5,8 +5,8 @@ import {
   registerUser,
   getMyBookings,
   cancelBooking,
+  createEvent,
 } from '../../src/lib/api'
-
 
 describe("Authentication API", () => {
   afterEach(() => {
@@ -241,4 +241,46 @@ it('cancels a booking using the authenticated user token', async () => {
   )
 
   expect(result.status).toBe('cancelled')
+})
+
+
+it('creates an event using the authenticated admin token', async () => {
+  sessionStorage.setItem('access_token', 'admin-jwt-token')
+
+  const eventPayload = {
+    event_code: 'EVT002',
+    name: 'Tech Conference',
+    venue: 'Bengaluru Convention Centre',
+    category: 'Technology',
+    starts_at: '2027-02-15T10:00:00Z',
+    ticket_price: '799.00',
+    capacity: 300,
+    image_url: 'https://example.com/tech.jpg',
+  }
+
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(JSON.stringify({ id: 'event-456', ...eventPayload }), {
+      status: 201,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  )
+
+  const result = await createEvent(eventPayload)
+
+  expect(fetchMock).toHaveBeenCalledWith(
+    'http://localhost:8000/api/events',
+    expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify(eventPayload),
+      headers: expect.any(Headers),
+    }),
+  )
+
+  const requestHeaders = fetchMock.mock.calls[0][1]?.headers
+
+  expect(new Headers(requestHeaders).get('Authorization')).toBe(
+    'Bearer admin-jwt-token',
+  )
+
+  expect(result.id).toBe('event-456')
 })

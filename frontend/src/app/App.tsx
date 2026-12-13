@@ -19,19 +19,6 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   return user ? <>{children}</> : <Navigate to="/login" replace />;
 
-  function AdminRoute({ children }: { children: React.ReactNode }) {
-    const { user } = useAuth();
-
-    if (!user) {
-      return <Navigate to="/login" replace />;
-    }
-
-    if (user.role !== "admin") {
-      return <Navigate to="/events" replace />;
-    }
-
-    return <>{children}</>;
-  }
 }
 
 function App() {
@@ -87,5 +74,19 @@ function App() {
     </Routes>
   );
 }
+
+function AdminRoute({ children }: { children: React.ReactNode }) {
+    const { user } = useAuth();
+
+    if (!user) {
+      return <Navigate to="/login" replace />;
+    }
+
+    if (user.role !== "admin") {
+      return <Navigate to="/events" replace />;
+    }
+
+    return <>{children}</>;
+  }
 
 export default App;

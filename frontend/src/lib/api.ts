@@ -1,3 +1,4 @@
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
 
 export interface User {
@@ -30,6 +31,23 @@ export interface TicketEvent {
   image_url?: string | null
 }
 
+export type EventCreatePayload = Omit<
+  TicketEvent,
+  'id' | 'event_code' | 'available_seats' | 'created_at'
+> & {
+  capacity: number
+}
+
+export type EventUpdatePayload = Pick<
+  TicketEvent,
+  | 'event_code'
+  | 'name'
+  | 'venue'
+  | 'category'
+  | 'starts_at'
+  | 'ticket_price'
+  | 'image_url'
+>
 
 export interface Booking {
   id: string
@@ -41,7 +59,6 @@ export interface Booking {
   created_at: string
   cancelled_at: string | null
 }
-
 
 async function apiRequest<T>(
   endpoint: string,
@@ -60,6 +77,9 @@ async function apiRequest<T>(
     ...options,
     headers,
   })
+  if (response.status === 204) {
+  return undefined as T
+  }
 
   const data = await response.json()
 
@@ -101,6 +121,64 @@ export function listEvents(): Promise<TicketEvent[]> {
   return apiRequest<TicketEvent[]>('/api/events', {}, accessToken)
 }
 
+export function createEvent(
+  event: EventCreatePayload,
+): Promise<TicketEvent> {
+  const accessToken = sessionStorage.getItem('access_token') ?? undefined
+
+  return apiRequest<TicketEvent>(
+    '/api/events',
+    {
+      method: 'POST',
+      body: JSON.stringify(event),
+    },
+    accessToken,
+  )
+}
+
+export function updateEvent(
+  eventId: string,
+  event: EventUpdatePayload,
+): Promise<TicketEvent> {
+  const accessToken = sessionStorage.getItem('access_token') ?? undefined
+
+  return apiRequest<TicketEvent>(
+    `/api/events/${eventId}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(event),
+    },
+    accessToken,
+  )
+}
+
+export function deleteEvent(eventId: string): Promise<void> {
+  const accessToken = sessionStorage.getItem('access_token') ?? undefined
+
+  return apiRequest<void>(
+    `/api/events/${eventId}`,
+    { method: 'DELETE' },
+    accessToken,
+  )
+}
+
+export function addEventSeats(
+  eventId: string,
+  seats: number,
+): Promise<TicketEvent> {
+  const accessToken = sessionStorage.getItem('access_token') ?? undefined
+
+  return apiRequest<TicketEvent>(
+    `/api/events/${eventId}/add-seats`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ seats }),
+    },
+    accessToken,
+  )
+}
+
+
 export type EventFilters = Partial<
   Record<
     | 'name'
@@ -141,7 +219,6 @@ export function getMyBookings(): Promise<Booking[]> {
   return apiRequest<Booking[]>('/api/bookings/me', {}, accessToken)
 }
 
-
 export function cancelBooking(bookingId: string): Promise<Booking> {
   const accessToken = sessionStorage.getItem('access_token') ?? undefined
 
@@ -151,4 +228,3 @@ export function cancelBooking(bookingId: string): Promise<Booking> {
     accessToken,
   )
 }
-
