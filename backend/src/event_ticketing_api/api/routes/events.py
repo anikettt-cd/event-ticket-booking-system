@@ -1,4 +1,3 @@
-
 """Event browsing and administration operations."""
 
 from datetime import datetime
@@ -9,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from event_ticketing_api.api.dependencies.auth import get_current_user, require_admin
+from event_ticketing_api.api.dependencies.auth import get_current_user, require_admin , require_customer
 from event_ticketing_api.db.session import get_db
 from event_ticketing_api.models.event import Event
 from event_ticketing_api.models.user import User

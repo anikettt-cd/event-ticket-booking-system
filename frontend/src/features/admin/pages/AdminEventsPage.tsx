@@ -1,6 +1,6 @@
-
-import { useEffect, useState, type FormEvent } from 'react'
-import NavBar from '../../events/components/NavBar'
+import { useEffect, useState, type FormEvent } from "react";
+import NavBar from "../../events/components/NavBar";
+import { useAuth } from "../../auth/context/AuthContext";
 import {
   addEventSeats,
   createEvent,
@@ -10,94 +10,106 @@ import {
   type EventCreatePayload,
   type EventUpdatePayload,
   type TicketEvent,
-} from '../../../lib/api'
+} from "../../../lib/api";
 
-type AdminView = 'dashboard' | 'manage' | 'add'
+type AdminView = "dashboard" | "manage" | "add";
 
 const initialForm: EventCreatePayload = {
-  name: '',
-  venue: '',
-  category: '',
-  starts_at: '',
-  ticket_price: '',
+  name: "",
+  venue: "",
+  category: "",
+  starts_at: "",
+  ticket_price: "",
   capacity: 1,
-  image_url: '',
-}
+  image_url: "",
+};
 
 function AdminEventsPage() {
-  const [view, setView] = useState<AdminView>('dashboard')
-  const [events, setEvents] = useState<TicketEvent[]>([])
-  const [form, setForm] = useState(initialForm)
-  const [editingEvent, setEditingEvent] = useState<TicketEvent | null>(null)
-  const [seatsEvent, setSeatsEvent] = useState<TicketEvent | null>(null)
-  const [seats, setSeats] = useState(1)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
+  const { user } = useAuth();
+
+  const rawName =
+    (user as { name?: string; full_name?: string } | null)?.name ??
+    (user as { full_name?: string } | null)?.full_name ??
+    user?.email?.split("@")[0];
+  const adminName = rawName
+    ? rawName.charAt(0).toUpperCase() + rawName.slice(1)
+    : "Admin";
+
+  const [view, setView] = useState<AdminView>("dashboard");
+  const [events, setEvents] = useState<TicketEvent[]>([]);
+  const [form, setForm] = useState(initialForm);
+  const [editingEvent, setEditingEvent] = useState<TicketEvent | null>(null);
+  const [seatsEvent, setSeatsEvent] = useState<TicketEvent | null>(null);
+  const [seats, setSeats] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   async function loadEvents() {
     try {
-      setLoading(true)
-      const result = await listEvents()
-      setEvents(result)
-      setError('')
+      setLoading(true);
+      const result = await listEvents();
+      setEvents(result);
+      setError("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load events.')
+      setError(err instanceof Error ? err.message : "Unable to load events.");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
   }
 
   useEffect(() => {
-    void loadEvents()
-  }, [])
+    void loadEvents();
+  }, []);
 
   function clearMessages() {
-    setError('')
-    setSuccess('')
+    setError("");
+    setSuccess("");
   }
 
   function updateField(field: keyof EventCreatePayload, value: string) {
     setForm((current) => ({
       ...current,
-      [field]: field === 'capacity' ? Number(value) : value,
-    }))
+      [field]: field === "capacity" ? Number(value) : value,
+    }));
   }
 
   function startEditing(event: TicketEvent) {
-    setEditingEvent(event)
-    clearMessages()
+    setEditingEvent(event);
+    clearMessages();
   }
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    clearMessages()
+    event.preventDefault();
+    clearMessages();
 
     try {
-      setLoading(true)
+      setLoading(true);
 
       const createdEvent = await createEvent({
         ...form,
         starts_at: new Date(form.starts_at).toISOString(),
         image_url: form.image_url || null,
-      })
+      });
 
-      setSuccess(`Event created successfully. Event code: ${createdEvent.event_code}`)
-      setForm(initialForm)
-      await loadEvents()
-      setView('manage')
+      setSuccess(
+        `Event created successfully. Event code: ${createdEvent.event_code}`,
+      );
+      setForm(initialForm);
+      await loadEvents();
+      setView("manage");
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to create event.')
+      setError(err instanceof Error ? err.message : "Unable to create event.");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
   }
 
   async function handleUpdate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!editingEvent) return
+    event.preventDefault();
+    if (!editingEvent) return;
 
-    clearMessages()
+    clearMessages();
 
     const payload: EventUpdatePayload = {
       event_code: editingEvent.event_code,
@@ -107,55 +119,55 @@ function AdminEventsPage() {
       starts_at: editingEvent.starts_at,
       ticket_price: editingEvent.ticket_price,
       image_url: editingEvent.image_url ?? null,
-    }
+    };
 
     try {
-      setLoading(true)
-      await updateEvent(editingEvent.id, payload)
-      setSuccess('Event updated successfully.')
-      setEditingEvent(null)
-      await loadEvents()
+      setLoading(true);
+      await updateEvent(editingEvent.id, payload);
+      setSuccess("Event updated successfully.");
+      setEditingEvent(null);
+      await loadEvents();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to update event.')
+      setError(err instanceof Error ? err.message : "Unable to update event.");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
   }
 
   async function handleDelete(eventId: string) {
-    if (!window.confirm('Are you sure you want to delete this event?')) return
+    if (!window.confirm("Are you sure you want to delete this event?")) return;
 
-    clearMessages()
+    clearMessages();
 
     try {
-      setLoading(true)
-      await deleteEvent(eventId)
-      setSuccess('Event deleted successfully.')
-      await loadEvents()
+      setLoading(true);
+      await deleteEvent(eventId);
+      setSuccess("Event deleted successfully.");
+      await loadEvents();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to delete event.')
+      setError(err instanceof Error ? err.message : "Unable to delete event.");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
   }
 
   async function handleAddSeats(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!seatsEvent) return
+    event.preventDefault();
+    if (!seatsEvent) return;
 
-    clearMessages()
+    clearMessages();
 
     try {
-      setLoading(true)
-      await addEventSeats(seatsEvent.id, seats)
-      setSuccess(`${seats} seats added successfully.`)
-      setSeatsEvent(null)
-      setSeats(1)
-      await loadEvents()
+      setLoading(true);
+      await addEventSeats(seatsEvent.id, seats);
+      setSuccess(`${seats} seats added successfully.`);
+      setSeatsEvent(null);
+      setSeats(1);
+      await loadEvents();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to add seats.')
+      setError(err instanceof Error ? err.message : "Unable to add seats.");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
   }
 
@@ -164,26 +176,34 @@ function AdminEventsPage() {
       <NavBar />
 
       <main className="mx-auto max-w-7xl px-4 py-10">
-        <div className="mb-8">
-          <p className="text-sm font-semibold uppercase tracking-wider text-rose-500">
-            Administration
-          </p>
-          <h1 className="mt-2 text-3xl font-bold text-slate-900">
-            Event Management
-          </h1>
-          <p className="mt-2 text-slate-600">
-            Manage events, ticket inventory and event information.
-          </p>
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-wider text-rose-500">
+              Administration
+            </p>
+            <h1 className="mt-2 text-3xl font-bold text-slate-900">
+              Welcome, {adminName}
+            </h1>
+            <p className="mt-2 text-slate-600">
+              Logged in as{" "}
+              <span className="font-medium text-slate-900">
+                {user?.email ?? "Admin"}
+              </span>
+            </p>
+            <p className="mt-1 text-slate-600">
+              Manage events, ticket inventory and event information.
+            </p>
+          </div>
         </div>
 
         <nav className="mb-8 flex flex-wrap gap-3">
           <button
             type="button"
             onClick={() => {
-              setView('dashboard')
-              setEditingEvent(null)
-              setSeatsEvent(null)
-              clearMessages()
+              setView("dashboard");
+              setEditingEvent(null);
+              setSeatsEvent(null);
+              clearMessages();
             }}
             className="rounded-lg border border-slate-300 bg-white px-5 py-3 font-medium hover:bg-slate-100"
           >
@@ -193,11 +213,11 @@ function AdminEventsPage() {
           <button
             type="button"
             onClick={() => {
-              setView('manage')
-              setEditingEvent(null)
-              setSeatsEvent(null)
-              clearMessages()
-              void loadEvents()
+              setView("manage");
+              setEditingEvent(null);
+              setSeatsEvent(null);
+              clearMessages();
+              void loadEvents();
             }}
             className="rounded-lg border border-slate-300 bg-white px-5 py-3 font-medium hover:bg-slate-100"
           >
@@ -207,11 +227,11 @@ function AdminEventsPage() {
           <button
             type="button"
             onClick={() => {
-              setView('add')
-              setEditingEvent(null)
-              setSeatsEvent(null)
-              setForm(initialForm)
-              clearMessages()
+              setView("add");
+              setEditingEvent(null);
+              setSeatsEvent(null);
+              setForm(initialForm);
+              clearMessages();
             }}
             className="rounded-lg bg-rose-500 px-5 py-3 font-medium text-white hover:bg-rose-600"
           >
@@ -220,25 +240,33 @@ function AdminEventsPage() {
         </nav>
 
         {success && (
-          <p role="status" className="mb-6 rounded-lg bg-green-50 p-4 text-green-700">
+          <p
+            role="status"
+            className="mb-6 rounded-lg bg-green-50 p-4 text-green-700"
+          >
             {success}
           </p>
         )}
 
         {error && (
-          <p role="alert" className="mb-6 rounded-lg bg-red-50 p-4 text-red-700">
+          <p
+            role="alert"
+            className="mb-6 rounded-lg bg-red-50 p-4 text-red-700"
+          >
             {error}
           </p>
         )}
 
-        {view === 'dashboard' && (
+        {view === "dashboard" && (
           <div className="grid gap-6 md:grid-cols-2">
             <button
               type="button"
-              onClick={() => setView('manage')}
+              onClick={() => setView("manage")}
               className="rounded-xl border border-slate-200 bg-white p-8 text-left shadow-sm transition hover:border-rose-300 hover:shadow-md"
             >
-              <h2 className="text-xl font-bold text-slate-900">Manage Events</h2>
+              <h2 className="text-xl font-bold text-slate-900">
+                Manage Events
+              </h2>
               <p className="mt-2 text-slate-600">
                 View, edit, delete events and manage ticket inventory.
               </p>
@@ -247,8 +275,8 @@ function AdminEventsPage() {
             <button
               type="button"
               onClick={() => {
-                setForm(initialForm)
-                setView('add')
+                setForm(initialForm);
+                setView("add");
               }}
               className="rounded-xl border border-slate-200 bg-white p-8 text-left shadow-sm transition hover:border-rose-300 hover:shadow-md"
             >
@@ -260,10 +288,12 @@ function AdminEventsPage() {
           </div>
         )}
 
-        {view === 'manage' && (
+        {view === "manage" && (
           <section>
             <div className="mb-6 flex items-center justify-between gap-4">
-              <h2 className="text-2xl font-bold text-slate-900">Manage Events</h2>
+              <h2 className="text-2xl font-bold text-slate-900">
+                Manage Events
+              </h2>
               <button
                 type="button"
                 onClick={() => void loadEvents()}
@@ -273,7 +303,9 @@ function AdminEventsPage() {
               </button>
             </div>
 
-            {loading && <p className="py-6 text-slate-600">Loading events...</p>}
+            {loading && (
+              <p className="py-6 text-slate-600">Loading events...</p>
+            )}
 
             {!loading && events.length === 0 && (
               <p className="rounded-xl bg-white p-8 text-center text-slate-600">
@@ -311,11 +343,15 @@ function AdminEventsPage() {
                   <div className="mt-5 grid grid-cols-2 gap-4 rounded-lg bg-slate-50 p-4 sm:grid-cols-3">
                     <div>
                       <p className="text-sm text-slate-500">Capacity</p>
-                      <p className="font-bold text-slate-900">{event.capacity}</p>
+                      <p className="font-bold text-slate-900">
+                        {event.capacity}
+                      </p>
                     </div>
                     <div>
                       <p className="text-sm text-slate-500">Available seats</p>
-                      <p className="font-bold text-slate-900">{event.available_seats}</p>
+                      <p className="font-bold text-slate-900">
+                        {event.available_seats}
+                      </p>
                     </div>
                     <div>
                       <p className="text-sm text-slate-500">Booked seats</p>
@@ -352,9 +388,15 @@ function AdminEventsPage() {
                   </div>
 
                   {seatsEvent?.id === event.id && (
-                    <form onSubmit={handleAddSeats} className="mt-5 flex flex-wrap items-end gap-3">
+                    <form
+                      onSubmit={handleAddSeats}
+                      className="mt-5 flex flex-wrap items-end gap-3"
+                    >
                       <div>
-                        <label htmlFor="additional-seats" className="mb-1 block text-sm font-medium">
+                        <label
+                          htmlFor="additional-seats"
+                          className="mb-1 block text-sm font-medium"
+                        >
                           Additional seats
                         </label>
                         <input
@@ -390,50 +432,150 @@ function AdminEventsPage() {
           </section>
         )}
 
-        {view === 'add' && (
+        {view === "add" && (
           <section>
-            <h2 className="mb-6 text-2xl font-bold text-slate-900">Add Event</h2>
-            <form onSubmit={handleCreate} className="grid gap-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm md:grid-cols-2">
+            <h2 className="mb-6 text-2xl font-bold text-slate-900">
+              Add Event
+            </h2>
+            <form
+              onSubmit={handleCreate}
+              className="grid gap-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm md:grid-cols-2"
+            >
               <div>
-                <label htmlFor="name" className="mb-1 block text-sm font-medium">Event name</label>
-                <input id="name" required maxLength={255} value={form.name} onChange={(e) => updateField('name', e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                <label
+                  htmlFor="name"
+                  className="mb-1 block text-sm font-medium"
+                >
+                  Event name
+                </label>
+                <input
+                  id="name"
+                  required
+                  maxLength={255}
+                  value={form.name}
+                  onChange={(e) => updateField("name", e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
               </div>
 
               <div>
-                <label htmlFor="venue" className="mb-1 block text-sm font-medium">Venue</label>
-                <input id="venue" required maxLength={255} value={form.venue} onChange={(e) => updateField('venue', e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                <label
+                  htmlFor="venue"
+                  className="mb-1 block text-sm font-medium"
+                >
+                  Venue
+                </label>
+                <input
+                  id="venue"
+                  required
+                  maxLength={255}
+                  value={form.venue}
+                  onChange={(e) => updateField("venue", e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
               </div>
 
               <div>
-                <label htmlFor="category" className="mb-1 block text-sm font-medium">Category</label>
-                <input id="category" required maxLength={50} value={form.category} onChange={(e) => updateField('category', e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                <label
+                  htmlFor="category"
+                  className="mb-1 block text-sm font-medium"
+                >
+                  Category
+                </label>
+                <input
+                  id="category"
+                  required
+                  maxLength={50}
+                  value={form.category}
+                  onChange={(e) => updateField("category", e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
               </div>
 
               <div>
-                <label htmlFor="starts_at" className="mb-1 block text-sm font-medium">Start date and time</label>
-                <input id="starts_at" type="datetime-local" required value={form.starts_at} onChange={(e) => updateField('starts_at', e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                <label
+                  htmlFor="starts_at"
+                  className="mb-1 block text-sm font-medium"
+                >
+                  Start date and time
+                </label>
+                <input
+                  id="starts_at"
+                  type="datetime-local"
+                  required
+                  value={form.starts_at}
+                  onChange={(e) => updateField("starts_at", e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
               </div>
 
               <div>
-                <label htmlFor="ticket_price" className="mb-1 block text-sm font-medium">Ticket price</label>
-                <input id="ticket_price" type="number" min="0" step="0.01" required value={form.ticket_price} onChange={(e) => updateField('ticket_price', e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                <label
+                  htmlFor="ticket_price"
+                  className="mb-1 block text-sm font-medium"
+                >
+                  Ticket price
+                </label>
+                <input
+                  id="ticket_price"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                  value={form.ticket_price}
+                  onChange={(e) => updateField("ticket_price", e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
               </div>
 
               <div>
-                <label htmlFor="capacity" className="mb-1 block text-sm font-medium">Capacity</label>
-                <input id="capacity" type="number" min="0" step="1" required value={form.capacity} onChange={(e) => updateField('capacity', e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                <label
+                  htmlFor="capacity"
+                  className="mb-1 block text-sm font-medium"
+                >
+                  Capacity
+                </label>
+                <input
+                  id="capacity"
+                  type="number"
+                  min="0"
+                  step="1"
+                  required
+                  value={form.capacity}
+                  onChange={(e) => updateField("capacity", e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
               </div>
 
               <div className="md:col-span-2">
-                <label htmlFor="image_url" className="mb-1 block text-sm font-medium">Cover image URL</label>
-                <input id="image_url" type="url" value={form.image_url ?? ''} onChange={(e) => updateField('image_url', e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                <label
+                  htmlFor="image_url"
+                  className="mb-1 block text-sm font-medium"
+                >
+                  Cover image URL
+                </label>
+                <input
+                  id="image_url"
+                  type="url"
+                  value={form.image_url ?? ""}
+                  onChange={(e) => updateField("image_url", e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
               </div>
 
               <div className="md:col-span-2 flex flex-wrap gap-3">
-                <button type="submit" disabled={loading} className="rounded-lg bg-rose-500 px-5 py-3 font-medium text-white disabled:opacity-50">
-                  {loading ? 'Creating...' : 'Save Event'}
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="rounded-lg bg-rose-500 px-5 py-3 font-medium text-white disabled:opacity-50"
+                >
+                  {loading ? "Creating..." : "Save Event"}
                 </button>
-                <button type="button" onClick={() => setView('dashboard')} className="rounded-lg border border-slate-300 px-5 py-3 font-medium">
+                <button
+                  type="button"
+                  onClick={() => setView("dashboard")}
+                  className="rounded-lg border border-slate-300 px-5 py-3 font-medium"
+                >
                   Cancel
                 </button>
               </div>
@@ -456,43 +598,154 @@ function AdminEventsPage() {
 
             <form onSubmit={handleUpdate} className="grid gap-5 md:grid-cols-2">
               <div>
-                <label htmlFor="edit-event-code" className="mb-1 block text-sm font-medium">Event code</label>
-                <input id="edit-event-code" value={editingEvent.event_code} readOnly className="w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2" />
+                <label
+                  htmlFor="edit-event-code"
+                  className="mb-1 block text-sm font-medium"
+                >
+                  Event code
+                </label>
+                <input
+                  id="edit-event-code"
+                  value={editingEvent.event_code}
+                  readOnly
+                  className="w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2"
+                />
               </div>
 
               <div>
-                <label htmlFor="edit-name" className="mb-1 block text-sm font-medium">Event name</label>
-                <input id="edit-name" required maxLength={255} value={editingEvent.name} onChange={(e) => setEditingEvent({ ...editingEvent, name: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                <label
+                  htmlFor="edit-name"
+                  className="mb-1 block text-sm font-medium"
+                >
+                  Event name
+                </label>
+                <input
+                  id="edit-name"
+                  required
+                  maxLength={255}
+                  value={editingEvent.name}
+                  onChange={(e) =>
+                    setEditingEvent({ ...editingEvent, name: e.target.value })
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
               </div>
 
               <div>
-                <label htmlFor="edit-venue" className="mb-1 block text-sm font-medium">Venue</label>
-                <input id="edit-venue" required maxLength={255} value={editingEvent.venue} onChange={(e) => setEditingEvent({ ...editingEvent, venue: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                <label
+                  htmlFor="edit-venue"
+                  className="mb-1 block text-sm font-medium"
+                >
+                  Venue
+                </label>
+                <input
+                  id="edit-venue"
+                  required
+                  maxLength={255}
+                  value={editingEvent.venue}
+                  onChange={(e) =>
+                    setEditingEvent({ ...editingEvent, venue: e.target.value })
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
               </div>
 
               <div>
-                <label htmlFor="edit-category" className="mb-1 block text-sm font-medium">Category</label>
-                <input id="edit-category" required maxLength={50} value={editingEvent.category} onChange={(e) => setEditingEvent({ ...editingEvent, category: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                <label
+                  htmlFor="edit-category"
+                  className="mb-1 block text-sm font-medium"
+                >
+                  Category
+                </label>
+                <input
+                  id="edit-category"
+                  required
+                  maxLength={50}
+                  value={editingEvent.category}
+                  onChange={(e) =>
+                    setEditingEvent({
+                      ...editingEvent,
+                      category: e.target.value,
+                    })
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
               </div>
 
               <div>
-                <label htmlFor="edit-starts-at" className="mb-1 block text-sm font-medium">Start date and time</label>
-                <input id="edit-starts-at" type="datetime-local" required value={editingEvent.starts_at.slice(0, 16)} onChange={(e) => setEditingEvent({ ...editingEvent, starts_at: new Date(e.target.value).toISOString() })} className="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                <label
+                  htmlFor="edit-starts-at"
+                  className="mb-1 block text-sm font-medium"
+                >
+                  Start date and time
+                </label>
+                <input
+                  id="edit-starts-at"
+                  type="datetime-local"
+                  required
+                  value={editingEvent.starts_at.slice(0, 16)}
+                  onChange={(e) =>
+                    setEditingEvent({
+                      ...editingEvent,
+                      starts_at: new Date(e.target.value).toISOString(),
+                    })
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
               </div>
 
               <div>
-                <label htmlFor="edit-ticket-price" className="mb-1 block text-sm font-medium">Ticket price</label>
-                <input id="edit-ticket-price" type="number" min="0" step="0.01" required value={editingEvent.ticket_price} onChange={(e) => setEditingEvent({ ...editingEvent, ticket_price: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                <label
+                  htmlFor="edit-ticket-price"
+                  className="mb-1 block text-sm font-medium"
+                >
+                  Ticket price
+                </label>
+                <input
+                  id="edit-ticket-price"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                  value={editingEvent.ticket_price}
+                  onChange={(e) =>
+                    setEditingEvent({
+                      ...editingEvent,
+                      ticket_price: e.target.value,
+                    })
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
               </div>
 
               <div className="md:col-span-2">
-                <label htmlFor="edit-image-url" className="mb-1 block text-sm font-medium">Cover image URL</label>
-                <input id="edit-image-url" type="url" value={editingEvent.image_url ?? ''} onChange={(e) => setEditingEvent({ ...editingEvent, image_url: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                <label
+                  htmlFor="edit-image-url"
+                  className="mb-1 block text-sm font-medium"
+                >
+                  Cover image URL
+                </label>
+                <input
+                  id="edit-image-url"
+                  type="url"
+                  value={editingEvent.image_url ?? ""}
+                  onChange={(e) =>
+                    setEditingEvent({
+                      ...editingEvent,
+                      image_url: e.target.value,
+                    })
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
               </div>
 
               <div className="md:col-span-2">
-                <button type="submit" disabled={loading} className="rounded-lg bg-rose-500 px-5 py-3 font-medium text-white disabled:opacity-50">
-                  {loading ? 'Saving...' : 'Save Changes'}
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="rounded-lg bg-rose-500 px-5 py-3 font-medium text-white disabled:opacity-50"
+                >
+                  {loading ? "Saving..." : "Save Changes"}
                 </button>
               </div>
             </form>
@@ -500,7 +753,7 @@ function AdminEventsPage() {
         )}
       </main>
     </div>
-  )
+  );
 }
 
-export default AdminEventsPage
+export default AdminEventsPage;

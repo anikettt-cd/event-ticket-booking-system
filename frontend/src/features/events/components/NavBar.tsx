@@ -1,4 +1,3 @@
-
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import {
@@ -33,6 +32,15 @@ function NavBar({
   onEventSearch,
 }: NavBarProps) {
   const { logout, user } = useAuth()
+  const isAdmin = user?.role === 'admin'
+
+  const rawName =
+    (user as { name?: string; full_name?: string } | null)?.name ??
+    (user as { full_name?: string } | null)?.full_name ??
+    user?.email?.split('@')[0]
+  const displayName = rawName
+    ? rawName.charAt(0).toUpperCase() + rawName.slice(1)
+    : ''
 
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -172,11 +180,24 @@ function NavBar({
               Events
             </NavLink>
             <NavLink
-              to={user?.role === 'admin' ? '/admin/events' : '/bookings'}
+              to={isAdmin ? '/admin/events' : '/bookings'}
               className={linkClass}
             >
-              {user?.role === 'admin' ? 'Manage Events' : 'My Bookings'}
+              {isAdmin ? 'Manage Events' : 'My Bookings'}
             </NavLink>
+
+            {user && (
+              <div className="flex items-center gap-2 border-l border-white/20 pl-4">
+                <span className="hidden text-sm font-medium text-white sm:inline">
+                  {displayName}
+                </span>
+                {isAdmin && (
+                  <span className="rounded-full border border-rose-400/40 bg-rose-500/20 px-2.5 py-0.5 text-xs font-semibold text-rose-300">
+                    Admin
+                  </span>
+                )}
+              </div>
+            )}
 
             <button
               type="button"

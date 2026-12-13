@@ -2,9 +2,16 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import EventCard from '../../../src/features/events/components/EventCard'
+import * as AuthContext from '../../../src/features/auth/context/AuthContext'
 import { bookEvent, type TicketEvent } from '../../../src/lib/api'
 
-vi.mock('../../../src/lib/api', () => ({ bookEvent: vi.fn() }))
+vi.mock('../../../src/lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../src/lib/api')>()
+  return {
+    ...actual,
+    bookEvent: vi.fn(),
+  }
+})
 
 const event: TicketEvent = {
   id: '1',
@@ -20,7 +27,11 @@ const event: TicketEvent = {
 
 async function openDialog(tickets: string) {
   const user = userEvent.setup()
-  render(<EventCard event={event} />)
+  render(
+    <AuthContext.AuthProvider>
+      <EventCard event={event} />
+    </AuthContext.AuthProvider>,
+  )
 
   await user.click(screen.getByRole('button', { name: 'Book' }))
   const input = screen.getByLabelText('Number of tickets')
@@ -31,7 +42,10 @@ async function openDialog(tickets: string) {
 }
 
 describe('Booking tickets', () => {
-  beforeEach(() => vi.resetAllMocks())
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    vi.clearAllMocks()
+  })
 
   it('shows the total price for the chosen tickets', async () => {
     await openDialog('2')
@@ -75,4 +89,5 @@ describe('Booking tickets', () => {
     )
     expect(screen.getByText('5 seats left')).toBeInTheDocument()
   })
+
 })
