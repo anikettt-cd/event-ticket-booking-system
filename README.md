@@ -185,14 +185,29 @@ hold the business rules, and models describe persistence and constraints.
 ### 1. Clone the Repository
 
 ```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
-cd Event_ticket_booking_Sys
-```
+git clone https://github.com/anikettt-cd/event-ticket-booking-system.git
+cd event-ticket-booking-system
 
 ### 2. Create the Databases
 
 Create one database for development and a separate one for tests. The tests run
 against PostgreSQL and clear tables, so never point them at data you care about.
+
+Run:
+createdb event_ticket_booking
+createdb event_ticket_booking_test
+
+versions - 
+psql (PostgreSQL) 18.6 (Homebrew)
+createdb (PostgreSQL) 18.6 (Homebrew)
+
+Commands
+CREATE ROLE ticket_booking_app WITH LOGIN PASSWORD 'your_secure_password';
+
+CREATE DATABASE event_ticket_booking OWNER ticket_booking_app;
+
+CREATE DATABASE event_ticket_booking_test OWNER ticket_booking_app;
+
 
 ### 3. Backend Setup
 
@@ -220,7 +235,7 @@ uvicorn event_ticketing_api.main:app --reload
 - API: http://127.0.0.1:8000
 - Swagger documentation: http://127.0.0.1:8000/docs
 
-### 4. Create the First Administrator
+### 4. Create the First Administrator for local running 
 
 Public registration only creates customers, so the first administrator is created
 from the command line. From the `backend` directory, with the correct database
@@ -230,16 +245,15 @@ configured:
 python -m event_ticketing_api.scripts.create_admin
 ```
 
-The script prompts for the administrator email, the password and a confirmation.
-The password is hidden while typing, is never printed, and cannot be passed as a
-command-line argument. The command exits with a non-zero status on any error, and
-refuses to run if an administrator already exists.
+for live deployed website
+**Live demo accounts**
 
-Then log in on the frontend with these credentials to see the admin interface.
+- **Admin email:** `admin@gmail.com`
+- **Admin password:** `[Your demo admin password]`
 
-For production, make sure the database connection points to the intended
-production database before running this command. Never commit database
-credentials or passwords.
+**Administrator access and security:** The application supports a single administrator account, created through a dedicated command-line script. Public registration is restricted to customer accounts, and users cannot assign themselves administrator privileges. The demo administrator credentials are provided here specifically to allow the reviewer to test the live admin interface.
+
+The live demo data is disposable and may be modified during testing.
 
 ### 5. Frontend Setup
 
