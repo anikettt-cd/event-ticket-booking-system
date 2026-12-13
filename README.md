@@ -581,6 +581,5 @@ administrator command against the production database URL.
 
 ## Credits
 
-- Login background photo: `<"Title"> by <Photographer> on <Source>, <License>`
-- Event poster images: `<source or tool used to create them>`
-- Fonts: `<names and licenses, if used>`
+- Login background photo: free to use iamge 
+- Event poster images: gemini
