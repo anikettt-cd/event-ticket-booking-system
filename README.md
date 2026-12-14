@@ -20,8 +20,13 @@ for live deployed website
 
 - **Admin email:** `admin@gmail.com`
 - **Admin password:** `On Google From in link section where i provided the link for website for Incubyte recruiter's`
+
 > The backend runs on Render's free tier, so the first request after a period of
-> inactivity can take around 30 seconds while the service wakes up so please give 30 sec of your precious time 
+> inactivity can take around 30 seconds while the service wakes up so please give 30 sec of your precious time
+> Administrator access and security: The application supports a single administrator account, created through a dedicated command-line script. Public registration is restricted to customer accounts, and users cannot assign themselves administrator privileges. The demo administrator credentials are provided here specifically to allow the reviewer to test the live admin interface.
+
+The live demo data is disposable and may be modified during testing.
+
 
 **Demo accounts.** An admin account and a customer account for the live demo are
 provided in the submission message, not in this public file. The demo data is
@@ -251,16 +256,6 @@ configured:
 ```bash
 python -m event_ticketing_api.scripts.create_admin
 ```
-
-for live deployed website
-**Live demo accounts for admin **
-
-- **Admin email:** `admin@gmail.com`
-- **Admin password:** `On Google From with in link section `
-
-**Administrator access and security:** The application supports a single administrator account, created through a dedicated command-line script. Public registration is restricted to customer accounts, and users cannot assign themselves administrator privileges. The demo administrator credentials are provided here specifically to allow the reviewer to test the live admin interface.
-
-The live demo data is disposable and may be modified during testing.
 
 ### 5. Frontend Setup
 
