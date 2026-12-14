@@ -482,7 +482,7 @@ npm run build
 | **OpenAI Codex** | Project scaffold, PostgreSQL configuration and sessions, the event model and migration, registration, login and JWT authentication, event management and the Booking model. |
 | **ChatGPT** | Booking retrieval and cancellation, aligning routes with the assessment paths, admin seat management, protecting the events endpoints, handling event deletion with existing bookings, concurrency and transaction-safety review, the initial-admin service and script, and frontend implementation and tests such as the My Bookings page. |
 | **Claude (Anthropic)** | Reviewing the backend test suite against the specification to find gaps, advising on the interpretation of "Protected" endpoints, reviewing the admin bootstrap script and the auth layer, planning the frontend structure and visual design, advising on commit-message format, and drafting this README. |
-| **Gemini** | `<describe what you used Gemini for>` |
+| **Gemini** | `To Generate the  Fake Banners , posters` |
 
 ### How I used them
 
